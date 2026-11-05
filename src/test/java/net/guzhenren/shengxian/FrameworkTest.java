@@ -341,6 +341,41 @@ public final class FrameworkTest {
                 () -> service.start(afterReload, true, Optional.of(profile), 20L));
           check(new FileSessionRepository(dir).find(afterReload).isEmpty());
        });
+       test("ambient draw scales with the human demand instead of a fixed ceiling", () -> {
+          // PROJECT-006: a large human pool must buy throughput, otherwise the scaled blessed-land
+          // bands are unreachable no matter how long the player waits at 4/tick.
+          AscensionProgress rich = AscensionProgress.empty().withQi(
+                new AscensionProgress.Qi(0.0, 0.0, 40_000.0, 120.0, 120.0, 40_000.0));
+          AscensionProgress increased = QiEngine.step(rich,
+                new QiIntent(1.0, 1.0, 1.0, false), 1L, QiParameters.standard()).progress();
+          check(increased.qi().heaven() > 4.0);
+          check(increased.qi().heaven() <= 40_000.0 * 0.02 + 1e-9);
+          check(increased.qi().earth() > 4.0);
+       });       test("the fourth blessed-land band sits above the canon top range", () -> {
+          // CANON-006 records 小/中等/上等 only. PROJECT-005 adds a tier above it because the human
+          // pool now sets the ambient demand; the tier is an extension, not a canon grade.
+          AscensionProgress upper = AscensionProgress.empty().withQi(
+                new AscensionProgress.Qi(10000.0, 10000.0, 0.0, 0.0, 0.0, 0.0));
+          check(ApertureFormationPlanner.gradeFor(upper) == ApertureFormationPlanner.Grade.UPPER);
+          AscensionProgress supreme = AscensionProgress.empty().withQi(
+                new AscensionProgress.Qi(20000.0, 20000.0, 0.0, 0.0, 0.0, 0.0));
+          check(ApertureFormationPlanner.gradeFor(supreme) == ApertureFormationPlanner.Grade.SUPREME);
+       });       test("lifespan exhaustion deletes the record so the aperture frees up again", () -> {
+          // The reset rule has to reach the persisted file, not just a cache: otherwise a voided
+          // attempt keeps answering "该空窍已有升仙记录" and the route stays closed forever.
+          Path dir = Files.createTempDirectory("shengxian-lifespan-reset-");
+          FileSessionRepository repository = new FileSessionRepository(dir);
+          AscensionService service = new AscensionService(repository, ALL);
+          ApertureKey key = new ApertureKey(OWNER, "first");
+          service.start(key, true, Optional.of(RuleProfile.ordinary()), 10L);
+          check(repository.find(key).isPresent());
+          check(repository.remove(key));
+          check(repository.find(key).isEmpty());
+          check(!repository.remove(key));
+          // The same key must accept a new attempt once the dead one is gone.
+          check(service.start(key, true, Optional.of(RuleProfile.ordinary()), 20L)
+                .session().phase() == Phase.PREPARING);
+       });
        test("ten extremes route ruptures the aperture without a true-essence shock", () -> {
           // CANON-007: an ordinary aperture must be shocked with true essence; a ten-extremes
           // aperture breaks by itself once the gu seal inside the body is released. The routes stay
@@ -1621,32 +1656,31 @@ public final class FrameworkTest {
          TribulationEngine.Result var7 = TribulationEngine.startIfDue(var6.progress(), 7L, var0x);
          check(var7.events().isEmpty() && var7.progress().tribulation().id().equals("t6"));
       });
-      test("Taibai witnessed weather and earth carriers start independently and can coexist", () -> {
+      test("ambient carriers start one at a time and never coexist", () -> {
+         // Earlier the engine added a heaven carrier and an earth carrier in the same call whenever
+         // both pools were dense enough, so several calamities ran at once. The witnessed sequence
+         // resolves one before the next, and the process has to stay readable.
          AscensionProgress mixedSupply = AscensionProgress.empty().withQi(
                new AscensionProgress.Qi(0.0, 0.0, 0.0, 40.0, 40.0, 0.0));
-         // No individual case is privileged: the ordinary route runs the same ambient-qi rule.
-         check(TribulationEngine.startIfDue(mixedSupply, 40L, TribulationParameters.standard())
-               .progress().tribulations().size() == 2);
-         TribulationParameters parameters = TribulationParameters.taiBaiWitnessed();
-         AscensionProgress balancedSupply = AscensionProgress.empty().withQi(
-               new AscensionProgress.Qi(0.0, 0.0, 0.0, 40.0, 40.0, 0.0));
-         AscensionProgress both = TribulationEngine.startIfDue(balancedSupply, 41L, parameters).progress();
-         check(both.tribulations().size() == 2);
-         check(both.tribulations().stream().anyMatch(t -> t.type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND));
-         check(both.tribulations().stream().anyMatch(t -> t.type() == AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER));
-         String heavenId = both.tribulations().stream()
-               .filter(t -> t.type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND)
-               .findFirst().orElseThrow().id();
-         AscensionProgress afterGuardian = TribulationEngine.strike(both, heavenId, 100).progress();
-         check(afterGuardian.tribulations().size() == 1);
-         check(afterGuardian.tribulations().getFirst().type() == AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER);
-         check(afterGuardian.qi().equals(both.qi()));
-         AscensionProgress heavenOnly = AscensionProgress.empty().withQi(
-               new AscensionProgress.Qi(0.0, 0.0, 0.0, 40.0, 0.0, 0.0));
-         AscensionProgress onlyWeather = TribulationEngine.startIfDue(heavenOnly, 42L, parameters).progress();
-         check(onlyWeather.tribulations().size() == 1);
-         check(onlyWeather.tribulations().getFirst().type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND);
-      });      test("Hei Loulan witnessed profile sequences eight chimes before its earth beast", () -> {
+         AscensionProgress first = TribulationEngine.startIfDue(mixedSupply, 40L,
+               TribulationParameters.standard()).progress();
+         check(first.tribulations().size() == 1);
+         check(first.tribulations().getFirst().type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND);
+         // A start while one carrier is live must add nothing.
+         TribulationEngine.Result again = TribulationEngine.startIfDue(first, 41L,
+               TribulationParameters.standard());
+         check(again.events().isEmpty());
+         check(again.progress().tribulations().size() == 1);
+         // Only once the active carrier is cleared may the earth carrier start.
+         AscensionProgress cleared = TribulationEngine.strike(first,
+               first.tribulations().getFirst().id(), 100).progress();
+         check(cleared.tribulations().isEmpty());
+         AscensionProgress earth = TribulationEngine.startIfDue(cleared, 42L,
+               TribulationParameters.standard()).progress();
+         check(earth.tribulations().size() == 1);
+         check(earth.tribulations().getFirst().type() == AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER);
+      });
+      test("Hei Loulan witnessed profile sequences eight chimes before its earth beast", () -> {
          TribulationParameters parameters = TribulationParameters.heiLoulanWitnessed();
          AscensionProgress supply = AscensionProgress.empty().withQi(
                new AscensionProgress.Qi(0, 0, 0, 30, 30, 0));
@@ -1665,10 +1699,11 @@ public final class FrameworkTest {
          check(TribulationParameters.standard().profile() == TribulationParameters.Profile.UNRESOLVED_ORDINARY);
          AscensionProgress dense = AscensionProgress.empty().withQi(new AscensionProgress.Qi(0, 0, 0, 500, 500, 0));
          TribulationEngine.Result started = TribulationEngine.startIfDue(dense, 900L, TribulationParameters.standard());
-         check(started.progress().tribulations().size() == 2);
-         check(started.events().size() == 2);
+         // One carrier per start, and heaven is preferred, so only the heaven pool is charged here.
+         check(started.progress().tribulations().size() == 1);
+         check(started.events().size() == 1);
          check(started.progress().qi().ambientHeaven() < dense.qi().ambientHeaven());
-         check(started.progress().qi().ambientEarth() < dense.qi().ambientEarth());
+         check(started.progress().qi().ambientEarth() == dense.qi().ambientEarth());
          // The same input through the witnessed profile must behave identically: no privileged case.
          TribulationEngine.Result witnessed = TribulationEngine.startIfDue(dense, 900L,
                TribulationParameters.taiBaiWitnessed());
@@ -1710,10 +1745,9 @@ public final class FrameworkTest {
          AscensionProgress resumed = TribulationEngine.startIfDue(changedConfig, 101L,
                TribulationParameters.forProfile(TribulationParameters.Profile.FANG_ZHENG_WITNESSED)).progress();
          check(resumed.tribulationProfile() == TribulationParameters.Profile.TAI_BAI_WITNESSED);
-         check(resumed.tribulations().stream().anyMatch(t ->
-               t.type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND));
-         check(resumed.tribulations().stream().anyMatch(t ->
-               t.type() == AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER));
+         check(resumed.tribulations().size() == 1);
+          check(resumed.tribulations().stream().anyMatch(t ->
+                t.type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND));
          check(resumed.tribulations().stream().noneMatch(t ->
                t.type() == AscensionProgress.Tribulation.Type.BLOOD_RAIN));
       });
@@ -2425,21 +2459,21 @@ public final class FrameworkTest {
             check(var0x.timeRatio() >= 1.0 && var0x.timeRatio() <= 4.0);
             check(var0x.initialEssence() >= 11.0 && var0x.initialEssence() <= 19.0);
             ApertureFormationPlanner.Plan var1 = ApertureFormationPlanner.plan(
-               AscensionProgress.empty().withQi(new AscensionProgress.Qi(40.0, 40.0, 0.0, 0.0, 0.0, 0.0)), 1, new Random(2L)
+               AscensionProgress.empty().withQi(new AscensionProgress.Qi(4000.0, 4000.0, 0.0, 0.0, 0.0, 0.0)), 1, new Random(2L)
             );
             check(var1.grade() == ApertureFormationPlanner.Grade.MEDIUM);
             check(var1.areaMu() >= 4000000.0 && var1.areaMu() <= 6000000.0);
             check(var1.timeRatio() >= 5.0 && var1.timeRatio() <= 16.0);
             check(var1.initialEssence() >= 21.0 && var1.initialEssence() <= 29.0);
             AscensionProgress mediumSupply = AscensionProgress.empty().withQi(
-                    new AscensionProgress.Qi(40, 40, 0, 0, 0, 0));
+                    new AscensionProgress.Qi(4000, 4000, 0, 0, 0, 0));
             boolean includesObservedSixteen = false;
             for (int seed = 0; seed < 1024 && !includesObservedSixteen; seed++) {
                 includesObservedSixteen = ApertureFormationPlanner.plan(mediumSupply, 1, new Random(seed)).timeRatio() == 16.0;
             }
             check(includesObservedSixteen);
             ApertureFormationPlanner.Plan var2 = ApertureFormationPlanner.plan(
-               AscensionProgress.empty().withQi(new AscensionProgress.Qi(100.0, 100.0, 0.0, 0.0, 0.0, 0.0)), 2, new Random(3L)
+               AscensionProgress.empty().withQi(new AscensionProgress.Qi(10000.0, 10000.0, 0.0, 0.0, 0.0, 0.0)), 2, new Random(3L)
             );
             check(var2.grade() == ApertureFormationPlanner.Grade.UPPER);
             check(var2.areaMu() >= 7000000.0 && var2.areaMu() <= 9000000.0);
@@ -2450,9 +2484,9 @@ public final class FrameworkTest {
          AscensionProgress lower = AscensionProgress.empty().withQi(
                new AscensionProgress.Qi(20.0, 20.0, 20.0, 0.0, 0.0, 0.0));
          AscensionProgress medium = AscensionProgress.empty().withQi(
-               new AscensionProgress.Qi(30.0, 30.0, 30.0, 0.0, 0.0, 0.0));
+               new AscensionProgress.Qi(3000.0, 3000.0, 3000.0, 0.0, 0.0, 0.0));
          AscensionProgress upper = AscensionProgress.empty().withQi(
-               new AscensionProgress.Qi(70.0, 70.0, 70.0, 0.0, 0.0, 0.0));
+               new AscensionProgress.Qi(7000.0, 7000.0, 7000.0, 0.0, 0.0, 0.0));
          check(ApertureFormationPlanner.gradeFor(lower) == ApertureFormationPlanner.Grade.SMALL);
          check(ApertureFormationPlanner.gradeFor(medium) == ApertureFormationPlanner.Grade.MEDIUM);
          check(ApertureFormationPlanner.gradeFor(upper) == ApertureFormationPlanner.Grade.UPPER);
@@ -2460,13 +2494,13 @@ public final class FrameworkTest {
       test("formation grade excludes unabsorbed human reserve", () -> {
          AscensionProgress reserveOnly = AscensionProgress.empty(1000000.0);
          AscensionProgress fusedWithReserve = AscensionProgress.empty().withQi(
-               new AscensionProgress.Qi(30.0, 30.0, 30.0, 0.0, 0.0, 1000000.0));
+               new AscensionProgress.Qi(3000.0, 3000.0, 3000.0, 0.0, 0.0, 1000000.0));
          check(ApertureFormationPlanner.gradeFor(reserveOnly) == ApertureFormationPlanner.Grade.SMALL);
          check(ApertureFormationPlanner.gradeFor(fusedWithReserve) == ApertureFormationPlanner.Grade.MEDIUM);
       });
       test("upper aperture initial essence is strictly greater than thirty", () -> {
          AscensionProgress upper = AscensionProgress.empty().withQi(
-               new AscensionProgress.Qi(70.0, 70.0, 70.0, 0.0, 0.0, 0.0));
+               new AscensionProgress.Qi(7000.0, 7000.0, 7000.0, 0.0, 0.0, 0.0));
          for (int seed = 0; seed < 128; seed++) {
             ApertureFormationPlanner.Plan plan = ApertureFormationPlanner.plan(upper, 2, new Random(seed));
             check(plan.initialEssence() > 30.0 && plan.initialEssence() <= 40.0);
@@ -3129,14 +3163,13 @@ public final class FrameworkTest {
          AscensionProgress progress = ApertureEngine.form(AscensionProgress.empty(), 1000.0, 1.0, 10.0, 1);
          progress = progress.withQi(new AscensionProgress.Qi(0, 0, 0, 40, 40, 0));
          progress = TribulationEngine.startIfDue(progress, 10L, TribulationParameters.taiBaiWitnessed()).progress();
-         check(progress.tribulations().size() == 2);
+         check(progress.tribulations().size() == 1);
          progress = XianGuLedger.hold(progress, gu);
          String carrierId = progress.tribulations().getFirst().id();
          AscensionProgress used = XianGuLedger.consume(TribulationEngine.strike(
                ApertureEngine.spendEssence(progress, gu.essenceCost()), carrierId, 1_000_000).progress(), gu);
          check(Math.abs(used.aperture().essence() - 5.0) < 1e-9);
-         check(used.tribulations().size() == 1);
-         check(used.tribulations().getFirst().type() == AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER);
+         check(used.tribulations().isEmpty());
          check(!XianGuLedger.holds(used, "pai_nan"));
          expect(IllegalStateException.class, () -> ApertureEngine.spendEssence(used, 99.0));
       });
@@ -3163,7 +3196,11 @@ public final class FrameworkTest {
          // Refill a little essence through the normal internal clock instead of re-forming.
          regranted = ApertureEngine.advanceInternal(regranted, 100L, 1.0, 0.0);
          check(regranted.aperture().essence() > 0);
-         var again = XianGuForcedUse.force(regranted, gu, regranted.tribulations().getFirst().id(), 1_000_000);
+         regranted = regranted.withQi(new AscensionProgress.Qi(0, 0, 0, 40, 40, 0));
+          regranted = TribulationEngine.startIfDue(regranted, 20L,
+                TribulationParameters.taiBaiWitnessed()).progress();
+          check(regranted.tribulations().size() == 1);
+          var again = XianGuForcedUse.force(regranted, gu, regranted.tribulations().getFirst().id(), 1_000_000);
          check(!again.firstTimeDamaged());
          check(again.progress().appliedEffects().stream()
                .filter(key -> key.equals(XianGuForcedUse.EYES_DAO_TAO)).count() == 1);

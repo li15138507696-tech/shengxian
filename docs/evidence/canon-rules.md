@@ -231,3 +231,39 @@
   - 新增配置 `ascension.requireUpstreamApertureWrite`（默认 false）作为**严格模式**：开启后必需集恢复含边界，路线照旧关闭且无配置可满足。旧键 `apertureLedgerOnly` 移除；旧配置文件中的该行被 NeoForge 忽略，无需迁移脚本。
 - 边界与不变项：本次只改变**门禁判定口径**，没有新增任何原著能力，也没有把 GAP-001/004/006 变成已核；灾劫目录、反噬保护差异、失败后存活规则仍按原样标记为证据边界。升仙流程、仙窍账本字段、失败结算与六转写入均未改动。
 - 记录：实现见 `RuleProfile`、`AscensionReadiness`、`StartGate`、`ShengxianConfig`、`GuzhenrenPlayerBridge.requiredCapabilities()`；验证见 `docs/verification-0.3.92-gate-default-open.md`。
+
+### PROJECT-004 人气改取本体 renqi、本命蛊可绑定、平衡容差放宽（2026-11-04，推翻 UPSTREAM-007 的一条边界）
+
+- 背景：项目要求"把本体的人气作为升仙人气的唯一来源"，并要求"对本体的五转蛊开发本命蛊绑定"。这两条都与既有审计结论冲突，必须显式留痕而不是悄悄改。
+- 冲突：`docs/evidence/upstream-reads-audit.md`（UPSTREAM-006/007 补全）已把 `renqi` 的读取端分类完毕，结论是"`renqi` 在本体里的语义是**凡人修炼速度/突破率因子**，与升仙的『人气（human）』三气分离——不该扩大到 renqi"。此前的实现因此用 `魂魄/体质/气运` 加权得到人气储备，界面文案也明写"不使用 renqi"。
+- 复核：2026-11-04 对 `GuzhenrenModVariables$PlayerVariables` 复核，`renqi` 是**独立 double，没有配套上限字段**（不存在 `zuida_renqi`、`renqi_shangxian` 之类）。因此"把 renqi 当人气来源"必然需要本模组自行缩放，**这不是原著给出的映射**。
+- 决策（游戏映射，非原著公式）：
+  - `ascension.useRenqiAsOnlyHumanQi`（默认 **true**）：人气储备 = `humanQiReserveBase + humanQiReservePerRenqi × renqi`，结果夹到 [1, 400]。默认 60 + 30×renqi，取值使 `renqi=1` 时与原实现（约 90）持平，保持既有可玩区间。关掉该开关即回到审计过的 魂魄/体质/气运 映射。
+  - `ascension.allowUpstreamVitalGuBinding`（默认 true）：五转玩家手持**本体命名空间的蛊**执行 `/shengxianbind`，可把该蛊写成本体 `BenMingGu` 镜像，从而完成真实的本命蛊绑定。此前只有测试夹具 `shengxiantest seedvitalgu` 能写这个字段，真实玩家无法建立本命蛊。
+  - 可玩性：`ascension.balanceTolerance` 由模拟默认 0.18 放宽到 **0.32**（可配），`ascension.windowMinQi` 改为可配（默认仍 20）。收束三气改用这两项配置，不再引用 `QiParameters.standard()` 的常量。
+- 边界与不变项：
+  - 这是**推翻一条已审计边界**，不是"发现了新证据"。UPSTREAM-007 对本体语义的描述仍然正确；改变的是本模组是否消费该字段。**写入 `BenMingGu` 使本模组不再是纯只读适配层**，该写入被收敛在 `GuzhenrenPlayerBridge.bindUpstreamVitalGu` 一处并受配置门控。
+  - 没有新增任何原著能力：十绝体、第二空窍、仙僵等路线状态不变；GAP 项仍为开放边界。
+  - 人气数值区间、容差、储备公式均为游戏参数，**不代表原著**。
+- 记录：实现见 `GuzhenrenPlayerBridge.initialHumanQiReserve()` / `bindUpstreamVitalGu()`、`ShengxianConfig`、`BindBenMingCommand`、`AscensionLifecycleService.open()`；构建验证 `shengxian-0.3.103.jar`（214 项核心回归通过、8 个 hook 与 67 项资产检查通过）。
+
+### PROJECT-005 人气决定天地需求、人气无上限、第四档福地为扩展（2026-11-04）
+
+- 背景：要求"人气无上限""吸取的天地二气根据人气的需求，人气越多吸得越久""按人气划分四种福地等级，可参考原著"。
+- 原著核对（CANON-006）：福地分**小/中等/上等三档**，面积分别为 ≤300 万亩、400–600 万亩、700–900 万亩，初生仙元 十余/二十余/三十以上颗；并明确"档次由实际纳入的三气、环境与过程决定，**不是玩家点选**"。**原著没有第四档**，GAP-005 也只涉及方源个例数字。
+- 决策（游戏映射，非原著公式）：
+  - **人气无上限**：`initialHumanQiReserve` 去掉 400 的封顶，只保留下限 1.0。上限缺失由"需求侧随人气增长"来平衡，而不是截断数值。
+  - **天地需求随人气**：收束三气时，天、地各自必须达到 `max(windowMinQi, 人气)`。人气越高，天地必须吸得越多、耗时越长——即"人气越多吸得越久"。注意这并未改变 CANON-006 的机制方向：档次仍由**实际纳入的三气**决定，只是人气现在驱动了纳入量的下限。
+  - **第四档**：`ApertureFormationPlanner.Grade` 新增 `SUPREME`（融合三气 ≥400，面积 900 万亩以上、仙元 41 颗以上），线缆枚举 `AscensionOutcomePayload.Grade` 追加同名项（追加在末尾以保持既有序号），客户端显示为"极品福地"。**这一档原著没有，是扩展**。
+- 边界与不变项：前三档的面积/仙元区间仍严格取自 CANON-006；`SUPREME` 的面积与仙元超出了原著记录范围，属于刻意扩展，不得对外表述为原著设定。升仙流程、碎窍、灾劫、失败结算均未改动。
+- 记录：实现见 `GuzhenrenPlayerBridge.initialHumanQiReserve()`、`AscensionLifecycleService.open()`、`ApertureFormationPlanner`、`AscensionOutcomePayload`、`AscensionOutcomeService.gradeForArea()`、`AscensionResultScreen`；构建验证 `shengxian-0.3.104.jar`。
+
+### PROJECT-006 天地二气吸收改为按人气需求的比例（2026-11-04）
+
+- 背景：要求"把每秒吸收的天地二气改成比例"。此前吸收是固定上限（天地各 4.0/tick、环境气池 120、再生 1.5），与 PROJECT-005 放大 100 倍后的档位标尺不匹配——极品福地门槛 40000 在固定速率下需要极长等待，实际不可达。
+- 决策（游戏参数，非原著公式）：
+  - 三条通道改为按**人气需求**同比：`demand = max(windowMinQi, 人气)`，速率 = `max(旧固定上限, demand × 0.02)`。
+  - 环境气池与再生同步放大：池容量 `max(旧上限, demand × 4)`，再生 `max(旧再生, demand × 0.04)`。否则比例抽取会被旧的 120 池饿死。
+  - 全部走 `max(旧值, 比例值)`，因此在旧上限以下**行为与之前逐位一致**——这也是 215 项既有 qi 测试未受影响的原因。
+- 边界与不变项：CANON-003 的机制方向未变（吸入量影响底蕴、贪多致败）；风险累积、天平容差、窗口判定均未改动。比例系数 0.02 与池倍数 4 是**游戏参数**，原著没有任何吸收速率记载。
+- 记录：实现见 `QiEngine`（常量 `CHANNEL_PROPORTION_PER_TICK`、`AMBIENT_CAP_MULTIPLE`）；回归 `ambient draw scales with the human demand instead of a fixed ceiling`；构建验证 `shengxian-0.3.106.jar`。
