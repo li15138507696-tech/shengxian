@@ -36,6 +36,7 @@ public final class AscensionServer {
     public static void onServerStarted(ServerStartedEvent event) {
         AscensionControlService.clearAll();
         FailureSettlementService.clearAll();
+        LifespanResetService.clear();
         AscensionVisualService.clear();
         GuActivationObserver.clear();
         GuBacklashService.clear();
@@ -91,6 +92,7 @@ public final class AscensionServer {
         if (event.getEntity() instanceof ServerPlayer player) {
             FailureSettlementService.onLogout(player);
             AscensionControlService.clear(player.getUUID());
+            LifespanResetService.forget(player.getUUID());
             AscensionVisualService.stop(player.getUUID());
             if (current != null) current.evict(player.getUUID());
         }
@@ -168,6 +170,7 @@ public final class AscensionServer {
 
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         FailureSettlementService.onPlayerRespawn(event);
+        LifespanResetService.onPlayerRespawn(event);
     }
 
     public static void onPlayerClone(PlayerEvent.Clone event) {

@@ -291,6 +291,19 @@ public final class SessionStore {
         return record;
     }
 
+    /**
+     * Deletes the persisted record for an owner's primary aperture and drops the cached copy.
+     *
+     * <p>Used only by the lifespan reset rule: once upstream lifespan reaches zero the attempt is
+     * void, and leaving the record behind would reject every later prepare with "该空窍已有升仙记录".
+     * The cache is cleared as well so a stale in-memory record cannot answer find().</p>
+     */
+    public synchronized boolean discardPrimary(UUID owner) throws IOException {
+        ApertureKey key = new ApertureKey(owner, "first");
+        cache.remove(key);
+        return repository.remove(key);
+    }
+
     /** Drops one player's cached records; persisted files are untouched. */
     public synchronized void evict(UUID owner) {
         cache.keySet().removeIf(key -> key.owner().equals(owner));

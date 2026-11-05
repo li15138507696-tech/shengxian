@@ -77,6 +77,11 @@ public final class FileSessionRepository implements SessionRepository {
      * be a regular file whose embedded identity matches its deterministic filename; unknown
      * schemas and malformed records are preserved and abort the scan.
      */
+    @Override
+    public synchronized boolean remove(ApertureKey key) throws IOException {
+        return Files.deleteIfExists(path(key));
+    }
+
     public synchronized List<AscensionRecord> listAll() throws IOException {
         List<Path> candidates = new ArrayList<>();
         try (var entries = Files.newDirectoryStream(directory, "*.properties")) {

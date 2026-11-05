@@ -210,6 +210,33 @@ public final class BenMingGuStore {
         return next;
     }
 
+    /**
+     * Forgets the binding, the escrow and the consumption mark held for one owner.
+     *
+     * <p>The lifespan reset needs this. Prepare takes the real Gu out of the inventory into escrow,
+     * so deleting only the session record would leave the player unable to prepare again — the next
+     * attempt fails on "背包中找不到与本体镜像一致的本命蛊". The escrowed stack is not handed back on
+     * purpose: the attempt ceased to exist, and re-issuing a stack whose embedded copy may already
+     * live in the aperture state would duplicate it.</p>
+     *
+     * @return whether anything was held for this owner
+     */
+    public synchronized boolean release(UUID owner) throws IOException {
+        Binding binding = bindings.remove(owner);
+        Escrow escrow = escrows.remove(owner);
+        Consumption consumption = consumed.remove(owner);
+        if (binding == null && escrow == null && consumption == null) return false;
+        try {
+            writeAll();
+        } catch (IOException ex) {
+            if (binding != null) bindings.put(owner, binding);
+            if (escrow != null) escrows.put(owner, escrow);
+            if (consumption != null) consumed.put(owner, consumption);
+            throw ex;
+        }
+        return true;
+    }
+
     /** Binds once; the same fingerprint is idempotent, a different one is rejected. */
     public synchronized Binding bind(UUID owner, String fingerprint, String displayName) throws IOException {
         Binding next = new Binding(fingerprint, displayName);

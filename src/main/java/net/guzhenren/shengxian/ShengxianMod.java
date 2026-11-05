@@ -14,6 +14,7 @@ import net.guzhenren.shengxian.server.AscensionControlService;
 import net.guzhenren.shengxian.server.AscensionLifecycleService;
 import net.guzhenren.shengxian.server.AscensionServer;
 import net.guzhenren.shengxian.server.ImmortalEssenceService;
+import net.guzhenren.shengxian.server.LifespanResetService;
 import net.guzhenren.shengxian.server.TribulationWorldService;
 import net.guzhenren.shengxian.server.XianGuEvents;
 import net.guzhenren.shengxian.entity.ShengxianEntities;
@@ -55,6 +56,7 @@ public final class ShengxianMod {
         NeoForge.EVENT_BUS.addListener(AscensionServer::onPlayerRespawn);
         NeoForge.EVENT_BUS.addListener(AscensionServer::onPlayerClone);
         NeoForge.EVENT_BUS.addListener(AscensionServer::onLivingDeath);
+        NeoForge.EVENT_BUS.addListener(LifespanResetService::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(ApertureProtection::onServerTick);
         NeoForge.EVENT_BUS.addListener(ApertureProtection::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(ApertureProtection::onBlockPlace);
