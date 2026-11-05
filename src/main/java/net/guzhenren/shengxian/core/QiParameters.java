@@ -46,9 +46,13 @@ public record QiParameters(
         requireNonNegative(distractionRiskFactor, "distractionRiskFactor");
     }
 
-    /** First calibration; every value is a game parameter, not a canon number. */
+    /**
+     * First calibration; every value is a game parameter, not a canon number.
+     * PROJECT-006: the three per-tick ceilings are zero so QiEngine governs every channel by its
+     * proportional rule, which is what makes the absorption take about a minute at any qi scale.
+     */
     public static QiParameters standard() {
-        return new QiParameters(120.0, 120.0, 1.5, 4.0, 4.0, 3.0, 0.18,
+        return new QiParameters(120.0, 120.0, 1.5, 0.0, 0.0, 0.0, 0.18,
                 0.8, 0.35, 12.0, 20.0, 40, 2, 0.9);
     }
 

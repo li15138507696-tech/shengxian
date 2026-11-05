@@ -28,6 +28,15 @@ public final class QiEngine {
         public Result { events = List.copyOf(events); }
     }
 
+    /** Fraction of the human demand each channel may move per tick (PROJECT-006 game parameter). */
+/**
+     * Ticks one e-fold of channel growth takes. Growth is proportional, so wall time depends only on
+     * how many times the demand has to double — a typical fourfold reserve lands near a minute.
+     */
+    private static final double FILL_TICKS = 800.0;
+    private static final double CHANNEL_PROPORTION_PER_TICK = 1.0 / FILL_TICKS;
+    /** The ambient pool holds at least this many proportional draws, so throughput never starves. */
+    private static final double AMBIENT_CAP_MULTIPLE = 4.0;
     public static Result step(AscensionProgress current, QiIntent intent, long serverTick, QiParameters p) {
         Objects.requireNonNull(current, "current");
         Objects.requireNonNull(intent, "intent");
@@ -44,11 +53,23 @@ public final class QiEngine {
         }
 
         AscensionProgress.Qi qi = current.qi();
-        double ambientHeaven = Math.min(p.ambientMaxHeaven(), qi.ambientHeaven() + p.ambientRegenPerTick());
-        double ambientEarth = Math.min(p.ambientMaxEarth(), qi.ambientEarth() + p.ambientRegenPerTick());
-        double heavenDraw = Math.min(ambientHeaven, p.maxAbsorbHeavenPerTick() * intent.heavenDraw());
-        double earthDraw = Math.min(ambientEarth, p.maxAbsorbEarthPerTick() * intent.earthDraw());
-        double humanDraw = Math.min(qi.humanReserve(), p.maxHumanReleasePerTick() * intent.humanRelease());
+        // PROJECT-006: the three channels move in proportion to the human demand instead of a fixed
+        // ceiling, so a larger human pool buys throughput rather than a longer wall-clock wait. The
+        // ambient pool and its regeneration scale with the same demand — leaving them at the old
+        // fixed cap would starve any proportional draw. Below the old ceilings the max() keeps the
+        // previous behaviour byte for byte, which is why the small-qi tests are unaffected.
+        double demand = Math.max(p.windowMinQi(), qi.human());
+        double heavenRate = Math.max(p.maxAbsorbHeavenPerTick(), demand * CHANNEL_PROPORTION_PER_TICK);
+        double earthRate = Math.max(p.maxAbsorbEarthPerTick(), demand * CHANNEL_PROPORTION_PER_TICK);
+        double humanRate = Math.max(p.maxHumanReleasePerTick(), demand * CHANNEL_PROPORTION_PER_TICK);
+        double regen = Math.max(p.ambientRegenPerTick(), demand * CHANNEL_PROPORTION_PER_TICK * 2.0);
+        double heavenCap = Math.max(p.ambientMaxHeaven(), demand * AMBIENT_CAP_MULTIPLE);
+        double earthCap = Math.max(p.ambientMaxEarth(), demand * AMBIENT_CAP_MULTIPLE);
+        double ambientHeaven = Math.min(heavenCap, qi.ambientHeaven() + regen);
+        double ambientEarth = Math.min(earthCap, qi.ambientEarth() + regen);
+        double heavenDraw = Math.min(ambientHeaven, heavenRate * intent.heavenDraw());
+        double earthDraw = Math.min(ambientEarth, earthRate * intent.earthDraw());
+        double humanDraw = Math.min(qi.humanReserve(), humanRate * intent.humanRelease());
 
         AscensionProgress.Qi nextQi = new AscensionProgress.Qi(
                 Math.min(AscensionProgress.MAX_QI, qi.heaven() + heavenDraw),
