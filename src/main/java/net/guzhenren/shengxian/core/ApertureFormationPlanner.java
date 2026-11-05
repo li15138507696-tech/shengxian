@@ -13,10 +13,16 @@ import java.util.Random;
 public final class ApertureFormationPlanner {
     private ApertureFormationPlanner() {}
 
-    public static final double MEDIUM_GRADE_QI = 80.0;
-    public static final double UPPER_GRADE_QI = 200.0;
+    public static final double MEDIUM_GRADE_QI = 8_000.0;
+    public static final double UPPER_GRADE_QI = 20_000.0;
+    /**
+     * Band above the three canon grades. CANON-006 records 小/中等/上等 only, so this tier is a
+     * project extension (PROJECT-005): the human pool now sets how much ambient qi must be drawn,
+     * so a large reserve can legitimately push the fused total past the canon top band.
+     */
+    public static final double SUPREME_GRADE_QI = 40_000.0;
 
-    public enum Grade { SMALL, MEDIUM, UPPER }
+    public enum Grade { SMALL, MEDIUM, UPPER, SUPREME }
 
     public record Plan(double areaMu, double timeRatio, double initialEssence, int plotIndex, Grade grade) {
         public Plan {
@@ -34,6 +40,7 @@ public final class ApertureFormationPlanner {
         Objects.requireNonNull(progress, "progress");
         // CANON-006: grade depends on all qi fused into the aperture; unused human reserve is excluded.
         double absorbedThreeQi = progress.qi().heaven() + progress.qi().earth() + progress.qi().human();
+        if (absorbedThreeQi >= SUPREME_GRADE_QI) return Grade.SUPREME;
         if (absorbedThreeQi >= UPPER_GRADE_QI) return Grade.UPPER;
         if (absorbedThreeQi >= MEDIUM_GRADE_QI) return Grade.MEDIUM;
         return Grade.SMALL;
@@ -50,6 +57,9 @@ public final class ApertureFormationPlanner {
                     21 + random.nextInt(9), plotIndex, grade);
             case UPPER -> new Plan(7_000_000 + random.nextInt(2_000_001), 11 + random.nextInt(6),
                     31 + random.nextInt(10), plotIndex, grade);
+            // Beyond the canon top band: area and essence deliberately extend past the recorded ranges.
+            case SUPREME -> new Plan(9_000_000 + random.nextInt(3_000_001), 16 + random.nextInt(8),
+                    41 + random.nextInt(15), plotIndex, grade);
         };
     }
 }

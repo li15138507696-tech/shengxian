@@ -13,7 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 public record AscensionOutcomePayload(UUID owner, UUID session, ResourceLocation dimension,
                                       long stateRevision, Grade grade,
                                       AscensionSnapshotPayload snapshot) implements CustomPacketPayload {
-    public enum Grade { NONE, SMALL, MEDIUM, UPPER, UNKNOWN }
+    // SUPREME is appended so the earlier ordinals keep their wire meaning.
+    public enum Grade { NONE, SMALL, MEDIUM, UPPER, UNKNOWN, SUPREME }
 
     public static final Type<AscensionOutcomePayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(ShengxianMod.MOD_ID, "ascension_outcome"));

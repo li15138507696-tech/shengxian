@@ -117,6 +117,7 @@ public final class AscensionResultScreen extends Screen {
             case SMALL -> "小福地";
             case MEDIUM -> "中等福地";
             case UPPER -> "上等福地";
+            case SUPREME -> "极品福地";
             case UNKNOWN -> "品级未知 · 已保留真实面积";
             case NONE -> "升仙失败 · 未获仙窍";
         };
