@@ -173,6 +173,17 @@ public final class CalamityArtModel {
     private static ResourceLocation location(String path) { return ResourceLocation.fromNamespaceAndPath("shengxian", path); }
     private static float[] vector(JsonElement value, float fallback) throws IOException {
         if (value == null) return new float[]{fallback, fallback, fallback};
+        // Bedrock lets a keyframe be either a bare array or an object carrying "pre"/"post" plus
+        // easing metadata. Only the position matters here, and "post" is the settled value, so
+        // reject the object form was costing us every animation produced with easing.
+        if (value.isJsonObject()) {
+            JsonObject keyframe = value.getAsJsonObject();
+            JsonElement post = keyframe.get("post");
+            JsonElement pre = keyframe.get("pre");
+            JsonElement chosen = post != null && !post.isJsonNull() ? post : pre;
+            if (chosen == null) throw new IOException("Keyframe has neither pre nor post vector");
+            return vector(chosen, fallback);
+        }
         JsonArray a = value.getAsJsonArray();
         if (a.size() != 3) throw new IOException("Expected numeric XYZ vector");
         float[] v = {a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()};
