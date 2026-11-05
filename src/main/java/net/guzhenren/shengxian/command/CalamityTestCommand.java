@@ -1,12 +1,14 @@
 package net.guzhenren.shengxian.command;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.guzhenren.network.GuzhenrenModVariables;
 import net.guzhenren.shengxian.core.AscensionProgress;
 import net.guzhenren.shengxian.server.TribulationWorldService;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
@@ -22,6 +24,7 @@ public final class CalamityTestCommand {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("shengxiantest")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("clear").executes(context -> clear(context.getSource())))
+                .then(Commands.literal("seedvitalgu").executes(context -> seedVitalGu(context.getSource())))
                 .then(Commands.literal("committed")
                         .then(Commands.literal("tiger").executes(x -> committed(x.getSource(), AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER)))
                         .then(Commands.literal("chimes").executes(x -> committed(x.getSource(), AscensionProgress.Tribulation.Type.SOUND_CHIMES)))
@@ -96,6 +99,36 @@ public final class CalamityTestCommand {
         source.sendSuccess(() -> Component.literal("造成 " + Math.round(effective) + " 点载体伤害: "
                 + (report.isEmpty() ? "附近没有测试载体" : report)), false);
         return report.isEmpty() ? 0 : 1;
+    }
+
+    /**
+     * Test fixture: mirrors the held stack into the upstream BenMingGu slot and refills true essence.
+     *
+     * <p>The ascension gate reads the upstream mirror, not our own state, and vanilla refuses
+     * /data modify against players, so an isolated test session can never reach the shatter step
+     * otherwise. This writes the upstream public fields directly and grants nothing: the item still
+     * has to exist in the operator's own hand, and the command sits under the permission-gated test
+     * root. It must not be reachable from gameplay.</p>
+     */
+    private static int seedVitalGu(CommandSourceStack source) {
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("只能由玩家执行"));
+            return 0;
+        }
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty()) {
+            source.sendFailure(Component.literal("请先把要作为本命蛊的蛊拿在主手"));
+            return 0;
+        }
+        var data = player.getData(GuzhenrenModVariables.PLAYER_VARIABLES);
+        data.BenMingGu = held.copyWithCount(1);
+        double before = data.zhenyuan;
+        data.zhenyuan = data.zuida_zhenyuan;
+        player.setData(GuzhenrenModVariables.PLAYER_VARIABLES, data);
+        String name = held.getHoverName().getString();
+        source.sendSuccess(() -> Component.literal("测试夹具：已把「" + name + "」镜像为本命蛊；真元 "
+                + before + " -> " + data.zhenyuan), false);
+        return 1;
     }
 
     private static int clear(CommandSourceStack source) {
