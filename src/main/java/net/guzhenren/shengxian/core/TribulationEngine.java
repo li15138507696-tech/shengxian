@@ -69,38 +69,37 @@ public final class TribulationEngine {
      * `docs/evidence/canon-rules.md` 项目决策.</p>
      */
     private static Result startFromAmbientQi(AscensionProgress current, long serverTick, TribulationParameters p) {
+        // One carrier at a time. The witnessed sequence resolves a calamity before the next begins,
+        // and queueing several at once made the process unreadable: the earlier version could add a
+        // willow and a tiger in the same call whenever both ambient pools were dense enough.
+        if (!current.tribulations().isEmpty()) return new Result(current, List.of(), false);
         double threshold = p.triggerAmbientTotal() / 2.0;
         double heaven = current.qi().ambientHeaven();
         double earth = current.qi().ambientEarth();
-        List<AscensionProgress.Tribulation> active = new ArrayList<>(current.tribulations());
         List<Event> events = new ArrayList<>();
-        boolean hasWillow = active.stream().anyMatch(t ->
-                t.type() == AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND);
-        boolean hasTiger = active.stream().anyMatch(t ->
-                t.type() == AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER);
-
-        if (!hasWillow && heaven >= threshold) {
-            AscensionProgress.Tribulation carrier = new AscensionProgress.Tribulation(
+        AscensionProgress.Tribulation carrier;
+        if (heaven >= threshold) {
+            // Heaven is preferred when both pools qualify; the earth carrier follows on a later
+            // start once this one is cleared, so both witnessed types still appear in a long run.
+            carrier = new AscensionProgress.Tribulation(
                     "heaven-" + serverTick, AscensionProgress.Tribulation.Type.JADE_WILLOW_WIND,
                     p.heavenCarrierUnits(), p.heavenImpactInterval());
-            active.add(carrier);
             heaven -= threshold;
             events.add(new Event(EventType.STARTED_WILLOW, carrier.id()));
-        }
-        if (!hasTiger && earth >= threshold) {
-            AscensionProgress.Tribulation carrier = new AscensionProgress.Tribulation(
+        } else if (earth >= threshold) {
+            carrier = new AscensionProgress.Tribulation(
                     "earth-" + serverTick, AscensionProgress.Tribulation.Type.SINGLE_HORNED_TIGER,
                     p.earthCarrierUnits(), p.earthImpactInterval());
-            active.add(carrier);
             earth -= threshold;
             events.add(new Event(EventType.STARTED_TIGER, carrier.id()));
+        } else {
+            return new Result(current, List.of(), false);
         }
-        if (events.isEmpty()) return new Result(current, List.of(), false);
 
         AscensionProgress.Qi qi = current.qi();
         AscensionProgress.Qi consumed = new AscensionProgress.Qi(qi.heaven(), qi.earth(), qi.human(),
                 heaven, earth, qi.humanReserve());
-        return new Result(current.withQi(consumed).withTribulations(active), events, false);
+        return new Result(current.withQi(consumed).withTribulations(List.of(carrier)), events, false);
     }
 
     /** Hei Loulan's witnessed sequence: heavenly chimes first, earth beast after they are cleared. */
