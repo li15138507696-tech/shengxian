@@ -203,7 +203,7 @@ public final class AscensionLifecycleService {
         AscensionAdvancements.syncPhase(player, Phase.PREPARING);
         AscensionSounds.phaseOnce(player, Phase.PREPARING);
         return "已备妥升仙会话。有限人气储备=" + reserve
-                + "（本体魂魄、体质、气运的游戏映射；不使用 renqi）。准备好后执行“碎窍”。"
+                + "（人气取自本体 renqi，PROJECT-004）。准备好后执行“碎窍”。"
                 + (tenExtremes ? "（十绝体：窍壁本就难以承受，碎窍不需要真元冲击。）" : "");
     }
 
@@ -375,10 +375,14 @@ public final class AscensionLifecycleService {
         var qi = progress.qi();
         if (!progress.tribulations().isEmpty()) throw new IOException("外劫尚未结束，不能收束三气");
         double mean = (qi.heaven() + qi.earth() + qi.human()) / 3.0;
-        double tolerance = QiParameters.standard().balanceTolerance();
-        if (mean <= 0 || qi.heaven() < QiParameters.standard().windowMinQi()
-                || qi.earth() < QiParameters.standard().windowMinQi()
-                || qi.human() < QiParameters.standard().windowMinQi()
+        double tolerance = ShengxianConfig.balanceTolerance();
+        // PROJECT-005: the human pool is the demand. The more human qi the ascender commits, the
+        // higher both ambient channels must climb before the three can be collected — so a bigger
+        // human reserve buys a longer absorption and, through it, a richer aperture.
+        double demand = Math.max(ShengxianConfig.windowMinQi(), qi.human());
+        if (mean <= 0 || qi.heaven() < demand
+                || qi.earth() < demand
+                || qi.human() < ShengxianConfig.windowMinQi()
                 || excess(qi.heaven(), mean) > tolerance
                 || excess(qi.earth(), mean) > tolerance
                 || excess(qi.human(), mean) > tolerance) {

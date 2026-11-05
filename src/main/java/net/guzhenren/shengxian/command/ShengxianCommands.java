@@ -111,7 +111,8 @@ public final class ShengxianCommands {
                             }
                         }
                     }
-                    source.sendSuccess(() -> Component.literal("特殊路线保持关闭；核心领域模拟不代表完整原著流程。"), false);
+                    source.sendSuccess(() -> Component.literal(
+                            "十绝体路线已开放；第二空窍、仙僵等未核特殊路线仍关闭。核心领域模拟不代表完整原著流程。"), false);
                     return 1;
                 }))
                 .then(Commands.literal("aperture")

@@ -1,5 +1,6 @@
 package net.guzhenren.shengxian.command;
 
+import net.guzhenren.shengxian.ShengxianConfig;
 import net.guzhenren.shengxian.compat.BenMingGuCustody;
 import net.guzhenren.shengxian.compat.BenMingGuFingerprint;
 import net.guzhenren.shengxian.compat.GuzhenrenPlayerBridge;
@@ -38,7 +39,23 @@ public final class BindBenMingCommand {
                 source.sendFailure(Component.literal("升仙数据仓库未加载"));
                 return 0;
             }
-            ItemStack stack = new GuzhenrenPlayerBridge().vitalGu(player);
+            GuzhenrenPlayerBridge bridge = new GuzhenrenPlayerBridge();
+            if (bridge.vitalGu(player).isEmpty() && ShengxianConfig.allowUpstreamVitalGuBinding()) {
+                // PROJECT-004: a five-turn player may consecrate the held upstream Gu. Before this,
+                // only the test fixture could write the mirror, so a real player could never bind.
+                ItemStack held = player.getMainHandItem();
+                boolean upstreamGu = !held.isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM
+                        .getKey(held.getItem()).getNamespace().equals("guzhenren");
+                if (!upstreamGu) {
+                    source.sendFailure(Component.literal("主手需要一枚本体蛊，才能认作本命蛊"));
+                    return 0;
+                }
+                if (Math.abs(bridge.inspect(player).rank() - 5.0) > 1e-6) {
+                    source.sendFailure(Component.literal("只有五转才能把手中的蛊认作本命蛊"));
+                    return 0;
+                }
+                bridge.bindUpstreamVitalGu(player, held);
+            }            ItemStack stack = new GuzhenrenPlayerBridge().vitalGu(player);
             if (stack.isEmpty()) {
                 source.sendFailure(Component.literal("本体没有记录本命蛊"));
                 return 0;

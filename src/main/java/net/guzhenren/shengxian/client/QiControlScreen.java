@@ -488,7 +488,7 @@ public final class QiControlScreen extends Screen {
     private void renderAperture(GuiGraphics graphics, int center, int top) {
         if (snapshot.areaMu() <= 0) {
             drawLine(graphics, center, top + 78, "仙窍尚未形成");
-            drawLine(graphics, center, top + 106, "十绝体与未核特殊路线保持关闭");
+            drawLine(graphics, center, top + 106, "十绝体路线已开放；未核特殊路线仍关闭");
         } else {
             drawLine(graphics, center, top + 78, String.format(Locale.ROOT, "福地 %.0f 亩", snapshot.areaMu()));
             drawLine(graphics, center, top + 101, String.format(Locale.ROOT, "时间比 1:%.1f", snapshot.timeRatio()));

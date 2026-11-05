@@ -2,6 +2,7 @@ package net.guzhenren.shengxian.compat;
 
 import net.guzhenren.network.GuzhenrenModVariables;
 import net.guzhenren.init.GuzhenrenModMobEffects;
+import net.guzhenren.shengxian.ShengxianConfig;
 import net.guzhenren.shengxian.core.AscensionReadiness;
 import net.guzhenren.shengxian.core.OrdinaryQualification;
 import net.guzhenren.shengxian.core.RuleProfile;
@@ -60,6 +61,19 @@ public final class GuzhenrenPlayerBridge {
         return data.BenMingGu == null ? ItemStack.EMPTY : data.BenMingGu.copy();
     }
 
+    /**
+     * Writes the upstream BenMingGu mirror from a real held stack.
+     *
+     * <p>PROJECT-004 deliberately crosses the read-only boundary UPSTREAM-007 recorded: binding a
+     * life Gu used to be reachable only through a test fixture, so a real player could never
+     * establish one. The caller verifies the holder is five-turn and the stack is an upstream Gu
+     * before calling; nothing is granted here, the item already exists in the holder's hand.</p>
+     */
+    public void bindUpstreamVitalGu(ServerPlayer player, ItemStack stack) {
+        var data = player.getData(GuzhenrenModVariables.PLAYER_VARIABLES);
+        data.BenMingGu = stack.copyWithCount(1);
+        player.setData(GuzhenrenModVariables.PLAYER_VARIABLES, data);
+    }
     /** Returns the normalized content fingerprint of the live upstream BenMingGu mirror. */
     public Optional<String> vitalGuFingerprint(ServerPlayer player) {
         ItemStack stack = vitalGu(player);
@@ -77,6 +91,15 @@ public final class GuzhenrenPlayerBridge {
      */
     public double initialHumanQiReserve(ServerPlayer player) {
         var data = player.getData(GuzhenrenModVariables.PLAYER_VARIABLES);
+        if (ShengxianConfig.renqiOnlyHumanQi()) {
+            // PROJECT-004: renqi is the only upstream input for the human pool, at the owner's request.
+            // Upstream has no companion maximum for renqi, so the module scales it and clamps the sum.
+            double renqi = finiteNonNegative(data.renqi);
+            double reserve = ShengxianConfig.humanQiReserveBase()
+                    + ShengxianConfig.humanQiReservePerRenqi() * renqi;
+            // No upper cap: the requirement side scales with this value instead (PROJECT-005).
+            return Math.max(1.0, reserve);
+        }
         double soul = ratio(data.hunpo, data.zuida_hunpo);
         double physique = Math.min(1.0, finiteNonNegative(data.tizhi) / 100.0);
         double luck = ratio(data.qiyun, data.qiyun_shangxian);

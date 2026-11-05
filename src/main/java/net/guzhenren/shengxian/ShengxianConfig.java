@@ -18,6 +18,13 @@ public final class ShengxianConfig {
     public static final ModConfigSpec.DoubleValue APERTURE_UPKEEP;
     public static final ModConfigSpec.IntValue GU_BACKLASH_THRESHOLD;
     public static final ModConfigSpec.BooleanValue REQUIRE_UPSTREAM_APERTURE_WRITE;
+    public static final ModConfigSpec.BooleanValue CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED;
+    public static final ModConfigSpec.BooleanValue RENQI_ONLY_HUMAN_QI;
+    public static final ModConfigSpec.DoubleValue HUMAN_QI_BASE;
+    public static final ModConfigSpec.DoubleValue HUMAN_QI_PER_RENQI;
+    public static final ModConfigSpec.DoubleValue BALANCE_TOLERANCE;
+    public static final ModConfigSpec.DoubleValue WINDOW_MIN_QI;
+    public static final ModConfigSpec.BooleanValue ALLOW_UPSTREAM_VITAL_GU_BINDING;
     public static final ModConfigSpec.ConfigValue<String> TRIBULATION_PROFILE;
     public static final ModConfigSpec.BooleanValue CALAMITY_COMBAT;
     public static final ModConfigSpec.DoubleValue CALAMITY_DAMAGE_SCALE;
@@ -53,6 +60,37 @@ public final class ShengxianConfig {
                         "Confirmed Gu activations during absorption required before one source Gu is lost.",
                         "Game balance parameter, not a canon probability or formula.")
                 .defineInRange("guBacklashThreshold", 8, 1, 64);
+        RENQI_ONLY_HUMAN_QI = builder.comment(
+                        "Treat the upstream renqi field as the only source of the ascension human pool.",
+                        "PROJECT-004 overrides the earlier boundary: UPSTREAM-007 read renqi as a mortal",
+                        "cultivation-rate factor and told the module not to consume it. Upstream carries no",
+                        "companion maximum for renqi, so the module scales it and clamps the result.",
+                        "Set false to restore the audited soul/physique/luck mapping.")
+                .define("useRenqiAsOnlyHumanQi", true);
+        HUMAN_QI_BASE = builder.comment("Human pool floor added when renqi is zero (game parameter).")
+                .defineInRange("humanQiReserveBase", 60.0, 0.0, 400.0);
+        HUMAN_QI_PER_RENQI = builder.comment(
+                        "Human pool gained per point of upstream renqi (game parameter, not a canon formula).",
+                        "Default 30 keeps the old playable range, since a five-turn character reports renqi near 1.")
+                .defineInRange("humanQiReservePerRenqi", 30.0, 0.0, 400.0);
+        BALANCE_TOLERANCE = builder.comment(
+                        "Allowed deviation of one qi channel from their mean when collecting the three qi.",
+                        "Raised from the simulation default so the channel-rate trap stays beatable by hand.")
+                .defineInRange("balanceTolerance", 0.32, 0.02, 2.0);
+        WINDOW_MIN_QI = builder.comment("Minimum each channel must reach before the three qi can be collected.")
+                .defineInRange("windowMinQi", 20.0, 1.0, 200.0);
+        ALLOW_UPSTREAM_VITAL_GU_BINDING = builder.comment(
+                        "Let a five-turn player bind the held upstream Gu as the BenMingGu mirror.",
+                        "This writes an upstream field, which UPSTREAM-007 kept read-only; PROJECT-004 turns",
+                        "that into a supported gameplay path so the binding no longer needs a test fixture.",
+                        "Only Gu items from the upstream namespace qualify.")
+                .define("allowUpstreamVitalGuBinding", true);
+        CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED = builder.comment(
+                        "Delete a player's persisted ascension record once upstream lifespan reaches zero.",
+                        "An attempt whose owner aged out is void; keeping the record would answer every later",
+                        "prepare with \"该空窍已有升仙记录\" and lock the route permanently.",
+                        "Default true. Set false to keep dead attempts for inspection.")
+                .define("clearRecordWhenLifespanExhausted", true);
         // Plain string on purpose: defineInList validates through List.contains, and NeoForge probes
         // that validator with null for a key that is absent from an existing file, which throws
         // ImmutableCollections.indexOf(null). The accessor maps unknown values to the inert profile.
@@ -99,6 +137,25 @@ public final class ShengxianConfig {
 
     public static double shatterEssenceFraction() {
         return SPEC.isLoaded() ? SHATTER_ESSENCE_FRACTION.get() : 0.10;
+    }
+
+    /** Defaults to on: an aged-out attempt must not lock the route forever. */
+    public static boolean clearRecordWhenLifespanExhausted() {
+        return !SPEC.isLoaded() || CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED.get();
+    }
+    public static boolean renqiOnlyHumanQi() { return !SPEC.isLoaded() || RENQI_ONLY_HUMAN_QI.get(); }
+
+    public static double humanQiReserveBase() { return SPEC.isLoaded() ? HUMAN_QI_BASE.get() : 60.0; }
+
+    public static double humanQiReservePerRenqi() { return SPEC.isLoaded() ? HUMAN_QI_PER_RENQI.get() : 30.0; }
+
+    /** Deviation allowed per channel when collecting the three qi. */
+    public static double balanceTolerance() { return SPEC.isLoaded() ? BALANCE_TOLERANCE.get() : 0.32; }
+
+    public static double windowMinQi() { return SPEC.isLoaded() ? WINDOW_MIN_QI.get() : 20.0; }
+
+    public static boolean allowUpstreamVitalGuBinding() {
+        return !SPEC.isLoaded() || ALLOW_UPSTREAM_VITAL_GU_BINDING.get();
     }
 
     public static boolean particleAuras() { return SPEC.isLoaded() && PARTICLE_AURAS.get(); }
