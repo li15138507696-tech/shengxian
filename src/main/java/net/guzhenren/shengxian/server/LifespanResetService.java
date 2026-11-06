@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 public final class LifespanResetService {
     private static final Logger LOGGER = LoggerFactory.getLogger("shengxian");
-    private static final int CHECK_INTERVAL_TICKS = 20;
+    private static final int DEFAULT_CHECK_INTERVAL_TICKS = 20;
     private static final GuzhenrenPlayerBridge UPSTREAM = new GuzhenrenPlayerBridge();
     private static final Map<UUID, Integer> TICKS = new HashMap<>();
 
@@ -38,8 +38,17 @@ public final class LifespanResetService {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         int seen = TICKS.merge(player.getUUID(), 1, Integer::sum);
-        if (seen % CHECK_INTERVAL_TICKS != 0) return;
+        if (seen % interval() != 0) return;
         check(player);
+    }
+
+    /** Operator-tunable, clamped so a bad config cannot turn this into a per-tick scan. */
+    private static int interval() {
+        try {
+            return Math.max(1, ShengxianConfig.lifespanCheckIntervalTicks());
+        } catch (RuntimeException unavailable) {
+            return DEFAULT_CHECK_INTERVAL_TICKS;
+        }
     }
 
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {

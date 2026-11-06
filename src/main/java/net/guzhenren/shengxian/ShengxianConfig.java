@@ -19,6 +19,7 @@ public final class ShengxianConfig {
     public static final ModConfigSpec.IntValue GU_BACKLASH_THRESHOLD;
     public static final ModConfigSpec.BooleanValue REQUIRE_UPSTREAM_APERTURE_WRITE;
     public static final ModConfigSpec.BooleanValue CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED;
+    public static final ModConfigSpec.IntValue LIFESPAN_CHECK_INTERVAL;
     public static final ModConfigSpec.BooleanValue RENQI_ONLY_HUMAN_QI;
     public static final ModConfigSpec.DoubleValue HUMAN_QI_BASE;
     public static final ModConfigSpec.DoubleValue HUMAN_QI_PER_RENQI;
@@ -85,7 +86,10 @@ public final class ShengxianConfig {
                         "that into a supported gameplay path so the binding no longer needs a test fixture.",
                         "Only Gu items from the upstream namespace qualify.")
                 .define("allowUpstreamVitalGuBinding", true);
-        CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED = builder.comment(
+        LIFESPAN_CHECK_INTERVAL = builder.comment(
+                        "Server ticks between upstream lifespan reads per player.",
+                        "Each read copies the upstream data record, so the default trades latency for cost.")
+                .defineInRange("lifespanCheckIntervalTicks", 20, 1, 1200);        CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED = builder.comment(
                         "Delete a player's persisted ascension record once upstream lifespan reaches zero.",
                         "An attempt whose owner aged out is void; keeping the record would answer every later",
                         "prepare with \"该空窍已有升仙记录\" and lock the route permanently.",
@@ -143,6 +147,11 @@ public final class ShengxianConfig {
     public static boolean clearRecordWhenLifespanExhausted() {
         return !SPEC.isLoaded() || CLEAR_RECORD_ON_LIFESPAN_EXHAUSTED.get();
     }
+    /** Ticks between lifespan reads; clamped so a bad config cannot spin every tick. */
+    public static int lifespanCheckIntervalTicks() {
+        return SPEC.isLoaded() ? Math.max(1, LIFESPAN_CHECK_INTERVAL.get()) : 20;
+    }
+
     public static boolean renqiOnlyHumanQi() { return !SPEC.isLoaded() || RENQI_ONLY_HUMAN_QI.get(); }
 
     public static double humanQiReserveBase() { return SPEC.isLoaded() ? HUMAN_QI_BASE.get() : 60.0; }

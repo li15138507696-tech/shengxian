@@ -342,7 +342,21 @@ public final class FrameworkTest {
                 () -> service.start(afterReload, true, Optional.of(profile), 20L));
           check(new FileSessionRepository(dir).find(afterReload).isEmpty());
        });
-       test("human qi reserve maps renqi linearly and has no upper cap", () -> {
+       test("lifespan reset drops every aperture of the owner, not only the first", () -> {
+          // P1-3: discardPrimary used to delete a hard-coded "first" key, so a recorded second
+          // aperture would survive the reset and keep rejecting a new attempt for that slot.
+          Path dir = Files.createTempDirectory("shengxian-discard-all-");
+          AscensionService service = new AscensionService(new FileSessionRepository(dir), ALL);
+          ApertureKey first = new ApertureKey(OWNER, "first");
+          ApertureKey second = new ApertureKey(OWNER, "second");
+          service.start(first, true, Optional.of(RuleProfile.ordinary()), 1L);
+          service.start(second, true, Optional.of(RuleProfile.ordinary()), 2L);
+          check(new FileSessionRepository(dir).listAll().size() == 2);
+          SessionStore store = new SessionStore(dir, ALL);
+          check(store.discardPrimary(OWNER));
+          check(new FileSessionRepository(dir).listAll().isEmpty());
+          check(!store.discardPrimary(OWNER));
+       });       test("human qi reserve maps renqi linearly and has no upper cap", () -> {
           // PROJECT-004: renqi is the only upstream input. This is the regression that was missing
           // entirely — the mapping had zero offline coverage despite overriding an audited boundary.
           check(HumanQiDemand.reserve(60.0, 30.0, 0.0) == 60.0);
