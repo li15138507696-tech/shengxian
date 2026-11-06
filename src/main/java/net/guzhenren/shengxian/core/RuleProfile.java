@@ -47,5 +47,13 @@ public record RuleProfile(String id, boolean evidenceVerified, Set<Capability> c
         return new RuleProfile("ten-extremes-five-to-six", true, ordinaryRequired(false));
     }
 
-    public enum Capability { BREAK_APERTURE, CONTROL_QI, FORM_APERTURE, IMMORTAL_ESSENCE, UPSTREAM_APERTURE_WRITE, CANONICAL_TRIBULATION, CANONICAL_FAILURE, GU_BACKLASH }
+    public enum Capability {
+        BREAK_APERTURE, CONTROL_QI, FORM_APERTURE, IMMORTAL_ESSENCE,
+        /**
+         * The upstream mod has no aperture/immortal-essence player field (UPSTREAM-007), so this module
+         * keeps its own world-side ledger. This capability states that the ledger exists; it is NOT a
+         * claim that the upstream field was written. UPSTREAM_APERTURE_WRITE stays a boundary.
+         */
+        MODULE_APERTURE_LEDGER,
+        UPSTREAM_APERTURE_WRITE, CANONICAL_TRIBULATION, CANONICAL_FAILURE, GU_BACKLASH }
 }

@@ -40,6 +40,9 @@ public final class AscensionLifecycleService {
     public static final int ACTION_OFFER_GU = 3;
     public static final int ACTION_FORM = 4;
     public static final int ACTION_CANCEL = 5;
+    /** Panel-driven aperture entry; the mod owns this space, so no upstream field is involved. */
+    public static final int ACTION_ENTER_APERTURE = 6;
+    public static final int ACTION_LEAVE_APERTURE = 7;
 
 
     private static final GuzhenrenPlayerBridge UPSTREAM = new GuzhenrenPlayerBridge();
@@ -57,6 +60,18 @@ public final class AscensionLifecycleService {
                 case ACTION_OFFER_GU -> offerVitalGu(player);
                 case ACTION_FORM -> FormApertureCommand.form(player);
                 case ACTION_CANCEL -> cancel(player);
+            case ACTION_ENTER_APERTURE -> {
+                try {
+                    ApertureSpace.enter(player, new ApertureKey(player.getUUID(), "first"));
+                } catch (IOException ex) {
+                    throw new IOException("无法进入仙窍：" + ex.getMessage(), ex);
+                }
+                yield "已进入仙窍";
+            }
+            case ACTION_LEAVE_APERTURE -> {
+                ApertureSpace.leave(player);
+                yield "已离开仙窍";
+            }
 
                 default -> throw new IllegalArgumentException("Unknown ascension action");
             };

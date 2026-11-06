@@ -121,6 +121,7 @@ public final class AscensionReadiness {
             case CONTROL_QI -> "本人持续调和三气的完整操作还未接入";
             case FORM_APERTURE -> "本体仙窍形成尚未接入";
             case IMMORTAL_ESSENCE -> "仙元结算尚未接入本体";
+            case MODULE_APERTURE_LEDGER -> "本模组仙窍账本尚未就位";
             case UPSTREAM_APERTURE_WRITE -> "本体空窍状态写入尚未接入";
             case CANONICAL_TRIBULATION -> "有原著依据的灾劫载体与应对尚未接入";
             case CANONICAL_FAILURE -> "原著失败后果尚未接入";

@@ -21,10 +21,14 @@ public final class ShengxianClientKeys {
     public static final KeyMapping OPEN = new KeyMapping("key.shengxian.qi",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.shengxian");
 
+    public static final KeyMapping PANEL = new KeyMapping("key.shengxian.aperture",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "key.categories.shengxian");
+
     private ShengxianClientKeys() {}
 
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(OPEN);
+        event.register(PANEL);
     }
 }

@@ -16,7 +16,7 @@ public record AscensionActionPayload(int action) implements CustomPacketPayload 
                     AscensionActionPayload::new);
 
     public AscensionActionPayload {
-        if (action < 0 || action > 5) throw new IllegalArgumentException("Invalid ascension action");
+        if (action < 0 || action > 7) throw new IllegalArgumentException("Invalid ascension action");
     }
 
     @Override
