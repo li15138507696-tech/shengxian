@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet('Prepare','Test','Build','Compile','SourceCheck','NbtCheck','Verify','Clean')][string]$Action='Build',
     [string]$JdkPath='C:\Users\ADMIN\.jdks\temurin-21',
@@ -7,7 +7,7 @@ param(
     # Default follows the newest released artifact; bump this line on every release.
     # The old fixed default (0.3.18) made a forgotten -ModVersion collide with an existing jar.
     # 0.3.27 was itself stale until 0.3.92, which is the same footgun one release later.
-    [string]$ModVersion='0.3.107'
+    [string]$ModVersion='0.3.108'
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -21,6 +21,11 @@ if([string]::IsNullOrWhiteSpace($UpstreamShell)){
 $utf8=[System.Text.UTF8Encoding]::new($false)
 $buildRoot=Join-Path $projectRoot 'build'
 [void][System.IO.Directory]::CreateDirectory($buildRoot)
+# 默认路径可能缺 lib\modules（JDK 被清理工具破坏时会出现），此时优先用完整的 JAVA_HOME。
+if(-not (Test-Path -LiteralPath (Join-Path $JdkPath 'lib\modules'))){
+    if($env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'lib\modules'))){ $JdkPath=$env:JAVA_HOME }
+    else { throw "JDK 不完整（缺 lib/modules）：$JdkPath。请用 -JdkPath 指定完整 JDK，或设置 JAVA_HOME。" }
+}
 $javac=Join-Path $JdkPath 'bin\javac.exe'
 $java=Join-Path $JdkPath 'bin\java.exe'
 $jar=Join-Path $JdkPath 'bin\jar.exe'

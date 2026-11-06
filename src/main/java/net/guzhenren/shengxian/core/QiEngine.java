@@ -59,6 +59,8 @@ public final class QiEngine {
         // fixed cap would starve any proportional draw. Below the old ceilings the max() keeps the
         // previous behaviour byte for byte, which is why the small-qi tests are unaffected.
         double demand = Math.max(p.windowMinQi(), qi.human());
+        // The left operand only matters for profiles that keep a fixed ceiling; QiParameters.standard()
+        // zeroes all three, so the standard route is governed purely by the proportional term.
         double heavenRate = Math.max(p.maxAbsorbHeavenPerTick(), demand * CHANNEL_PROPORTION_PER_TICK);
         double earthRate = Math.max(p.maxAbsorbEarthPerTick(), demand * CHANNEL_PROPORTION_PER_TICK);
         double humanRate = Math.max(p.maxHumanReleasePerTick(), demand * CHANNEL_PROPORTION_PER_TICK);

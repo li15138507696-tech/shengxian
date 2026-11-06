@@ -299,9 +299,16 @@ public final class SessionStore {
      * The cache is cleared as well so a stale in-memory record cannot answer find().</p>
      */
     public synchronized boolean discardPrimary(UUID owner) throws IOException {
-        ApertureKey key = new ApertureKey(owner, "first");
-        cache.remove(key);
-        return repository.remove(key);
+        // Every aperture of this owner is dropped, not only "first": a recorded second aperture
+        // would otherwise survive the lifespan reset and keep rejecting a new attempt.
+        boolean removed = false;
+        for (AscensionRecord record : repository.listAll()) {
+            ApertureKey key = record.session().key();
+            if (!key.owner().equals(owner)) continue;
+            cache.remove(key);
+            if (repository.remove(key)) removed = true;
+        }
+        return removed;
     }
 
     /** Drops one player's cached records; persisted files are untouched. */

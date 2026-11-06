@@ -5,13 +5,13 @@ import net.guzhenren.shengxian.compat.BenMingGuCustody;
 import net.guzhenren.shengxian.compat.BenMingGuFingerprint;
 import net.guzhenren.shengxian.compat.GuzhenrenPlayerBridge;
 import net.guzhenren.shengxian.ShengxianConfig;
+import net.guzhenren.shengxian.core.HumanQiDemand;
 import net.guzhenren.shengxian.core.ApertureKey;
 import net.guzhenren.shengxian.core.AscensionProgress;
 import net.guzhenren.shengxian.core.AscensionRecord;
 import net.guzhenren.shengxian.core.AscensionReadiness;
 import net.guzhenren.shengxian.core.BenMingGuStore;
 import net.guzhenren.shengxian.core.Phase;
-import net.guzhenren.shengxian.core.QiParameters;
 import net.guzhenren.shengxian.core.RankSixSyncDecision;
 import net.guzhenren.shengxian.core.RuleProfile;
 import net.guzhenren.shengxian.core.SessionStore;
@@ -203,7 +203,10 @@ public final class AscensionLifecycleService {
         AscensionAdvancements.syncPhase(player, Phase.PREPARING);
         AscensionSounds.phaseOnce(player, Phase.PREPARING);
         return "已备妥升仙会话。有限人气储备=" + reserve
-                + "（人气取自本体 renqi，PROJECT-004）。准备好后执行“碎窍”。"
+                + (ShengxianConfig.renqiOnlyHumanQi()
+                            ? "（人气取自本体 renqi，PROJECT-004）"
+                            : "（本体魂魄、体质、气运的游戏映射；不使用 renqi）")
+                    + "。准备好后执行“碎窍”。"
                 + (tenExtremes ? "（十绝体：窍壁本就难以承受，碎窍不需要真元冲击。）" : "");
     }
 
@@ -379,7 +382,7 @@ public final class AscensionLifecycleService {
         // PROJECT-005: the human pool is the demand. The more human qi the ascender commits, the
         // higher both ambient channels must climb before the three can be collected — so a bigger
         // human reserve buys a longer absorption and, through it, a richer aperture.
-        double demand = Math.max(ShengxianConfig.windowMinQi(), qi.human());
+        double demand = HumanQiDemand.ambientDemand(ShengxianConfig.windowMinQi(), qi.human());
         if (mean <= 0 || qi.heaven() < demand
                 || qi.earth() < demand
                 || qi.human() < ShengxianConfig.windowMinQi()

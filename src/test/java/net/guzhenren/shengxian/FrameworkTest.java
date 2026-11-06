@@ -31,6 +31,7 @@ import net.guzhenren.shengxian.core.AperturePlotBounds;
 import net.guzhenren.shengxian.core.AperturePlotPolicy;
 import net.guzhenren.shengxian.core.ApertureEngine;
 import net.guzhenren.shengxian.core.ApertureFormationPlanner;
+import net.guzhenren.shengxian.core.HumanQiDemand;
 import net.guzhenren.shengxian.core.ApertureKey;
 import net.guzhenren.shengxian.core.ApertureSpaceStore;
 import net.guzhenren.shengxian.core.AscensionProgress;
@@ -341,7 +342,24 @@ public final class FrameworkTest {
                 () -> service.start(afterReload, true, Optional.of(profile), 20L));
           check(new FileSessionRepository(dir).find(afterReload).isEmpty());
        });
-       test("ambient draw scales with the human demand instead of a fixed ceiling", () -> {
+       test("human qi reserve maps renqi linearly and has no upper cap", () -> {
+          // PROJECT-004: renqi is the only upstream input. This is the regression that was missing
+          // entirely — the mapping had zero offline coverage despite overriding an audited boundary.
+          check(HumanQiDemand.reserve(60.0, 30.0, 0.0) == 60.0);
+          check(HumanQiDemand.reserve(60.0, 30.0, 1.0) == 90.0);
+          check(HumanQiDemand.reserve(60.0, 30.0, 1_000.0) == 30_060.0);
+          check(HumanQiDemand.reserve(0.0, 0.0, 0.0) == 1.0);
+          expect(IllegalArgumentException.class, () -> HumanQiDemand.reserve(60.0, 30.0, -1.0));
+          expect(IllegalArgumentException.class, () -> HumanQiDemand.reserve(-1.0, 30.0, 1.0));
+       });
+       test("ambient demand follows the committed human qi with a floor", () -> {
+          // PROJECT-005: heaven and earth must reach the human level, so a larger pool forces a
+          // longer absorption; the configured floor still applies when the pool is still small.
+          check(HumanQiDemand.ambientDemand(20.0, 5.0) == 20.0);
+          check(HumanQiDemand.ambientDemand(20.0, 3_000.0) == 3_000.0);
+          expect(IllegalArgumentException.class, () -> HumanQiDemand.ambientDemand(0.0, 10.0));
+          expect(IllegalArgumentException.class, () -> HumanQiDemand.ambientDemand(20.0, -1.0));
+       });       test("ambient draw scales with the human demand instead of a fixed ceiling", () -> {
           // PROJECT-006: a large human pool must buy throughput, otherwise the scaled blessed-land
           // bands are unreachable no matter how long the player waits at 4/tick.
           AscensionProgress rich = AscensionProgress.empty().withQi(

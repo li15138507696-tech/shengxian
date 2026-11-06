@@ -30,9 +30,9 @@ public final class AscensionOutcomeService {
         if (!Double.isFinite(areaMu) || areaMu <= 0) return Grade.UNKNOWN;
         if (areaMu <= 3_000_000) return Grade.SMALL;
         if (areaMu >= 4_000_000 && areaMu <= 6_000_000) return Grade.MEDIUM;
-        if (areaMu >= 7_000_000 && areaMu <= 9_000_000) return Grade.UPPER;
+        if (areaMu >= 7_000_000 && areaMu < 9_000_000) return Grade.UPPER;
         // Above the canon top range: PROJECT-005 extension tier.
-        if (areaMu > 9_000_000) return Grade.SUPREME;
+        if (areaMu >= 9_000_000) return Grade.SUPREME;
         return Grade.UNKNOWN;
     }
 }

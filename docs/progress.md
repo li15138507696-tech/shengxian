@@ -225,3 +225,15 @@
 - **刻意未做**：小家子气蛊影响灾劫。原著无本体物品 ID，已核 8 个催动点里没有它，而 CANON-007 明确要求"不能把个例蛊虫当固定配置发放"——任何按 ID 减伤的实现都是编造 ID。保持关闭。
 - 213 项回归（+2）；Build/Verify 全过，276 个 class。产物 `shengxian-0.3.94.jar`，SHA256 `650b7c06…02ad`。
 - 未实机验证：真实入口需要本体 `kongqiao == 3.0` 的角色，本次只有域层与编译验证。
+
+## 0.3.108（2026-11-04）审查修复
+
+- P0-1 删除 `AscensionLifecycleService` 的死 import（`QiParameters`）。
+- P0-2 人气来源文案按 `renqiOnlyHumanQi()` 分支，关闭 renqi 映射时不再误报。
+- P0-3 福地档位边界闭合：面积 `<9,000,000` 归上等、`>=9,000,000` 归极品，消除结算与界面不一致的 1 亩缝隙。
+- P1-1 `QiEngine` 注明标准档三个速率上限为 0，仅比例项生效。
+- P1-3 `SessionStore.discardPrimary` 改为遍历该 owner 全部孔位，不再硬编码 `"first"`。
+- 新增 `core/HumanQiDemand`：储备公式与需求下限抽为可离线测试的纯函数，`GuzhenrenPlayerBridge` 与收束三气复用。
+- 回归新增 2 条：renqi 线性映射（含无上限与非法值）、需求下限。**218 项通过 0 失败。**
+- 撤回审查报告中「四处静默 catch 导致特效无日志」的错误结论：真实失败路径会经 `warn()` 输出 `Ascension post unavailable`。
+- `build.ps1` 增加 JDK 完整性校验：默认路径缺 `lib\modules` 时回退到完整的 `JAVA_HOME`，否则给出明确错误，不再抛出难懂的 `Failed setting boot class path`。

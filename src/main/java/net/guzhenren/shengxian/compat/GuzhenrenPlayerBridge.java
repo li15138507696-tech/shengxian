@@ -3,6 +3,7 @@ package net.guzhenren.shengxian.compat;
 import net.guzhenren.network.GuzhenrenModVariables;
 import net.guzhenren.init.GuzhenrenModMobEffects;
 import net.guzhenren.shengxian.ShengxianConfig;
+import net.guzhenren.shengxian.core.HumanQiDemand;
 import net.guzhenren.shengxian.core.AscensionReadiness;
 import net.guzhenren.shengxian.core.OrdinaryQualification;
 import net.guzhenren.shengxian.core.RuleProfile;
