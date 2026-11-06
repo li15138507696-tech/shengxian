@@ -85,3 +85,21 @@ Test 单独运行纯 Java 核心行为检查；SourceCheck 编译完整 NeoForge
 离线检查着色器并生成合成背景预览：pwsh -NoProfile -File ./tools/verify-fx.ps1。此工具不加载Minecraft或服务器。
 
 离线网络回环：pwsh -NoProfile -File ./tools/verify-protocol.ps1，不会建立游戏连接。
+
+### 操作注意事项（实际踩过的坑）
+
+**JDK 完整性**
+
+- `build.ps1` 的 `-JdkPath` 未指定时默认取 `C:\Users\ADMIN\.jdks\temurin-21`。该目录若缺 `lib\modules`，`java`/`javac` 会直接以 `Failed setting boot class path` 退出，**看起来像代码错误，实际是 JDK 损坏**。
+- 脚本现在先检查 `lib\modules`：缺失时回退到完整的 `JAVA_HOME`，两者都不可用才抛出可读错误。
+- 遇到该报错先查 `Test-Path <jdk>\lib\modules`，不要改代码。`jlink` 无法从 `jmods` 重建这个文件（它自身也要先能启动）。
+
+**新增枚举值会打破穷尽 switch**
+
+- `RuleProfile.Capability` 被若干 switch 表达式穷尽消费（如 `AscensionReadiness.description`），它们按设计**没有 `default`**。新增枚举值必然导致编译失败，这是保护而非故障：补上对应分支即可，**不要靠加 `default` 绕过**，否则会静默显示出错的能力说明。
+
+**PowerShell 5.1 里的长中文命令**
+
+- 把大段中文塞进单条命令或数组拼接时，引号或逗号一处不匹配会让**整段脚本一行都不执行**，只报"字符串缺少终止符"。
+- 危险之处是它静默跳过后续步骤：测试没跑、提交没做，而更早的独立命令已经生效，工作区会停在半完成状态。
+- 做法：长文本交给文件写入（工具直接落盘或 `Set-Content`），命令只负责调用；批量操作后必须用 `git status` 与 `$LASTEXITCODE` 核对结果，不要假定成功。
