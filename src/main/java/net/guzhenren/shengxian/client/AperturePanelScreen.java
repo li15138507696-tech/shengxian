@@ -47,7 +47,9 @@ public final class AperturePanelScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         AscensionSnapshotPayload snapshot = AscensionClientState.latest();
-        renderBackground(graphics, mouseX, mouseY, partial);
+        // Manual fill, not renderBackground: the latter applies Minecraft menu background blur and
+        // smears the text. The other two screens in this mod paint their own ink backdrop too.
+        graphics.fill(0, 0, this.width, this.height, 0xB9080605);
         int left = this.width / 2 - 150;
         int y = 42;
         graphics.drawCenteredString(this.font, Component.literal("仙窍 · 仙元（本模组账本）"),

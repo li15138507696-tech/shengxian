@@ -196,7 +196,10 @@ public final class ClientAscensionEffects {
         if(rendered>0) buffers.endBatch(type);
         // GrandRitualRenderer alone owns scene depth, large clouds and the confirmed aperture vision.
         Source self=mc.player==null?null:SOURCES.get(mc.player.getUUID());
-        if(!ShengxianVisualConfig.screen() || VeilApertureTransitionRenderer.isRunning()) {
+        // A GUI is drawn after this pass, so an active full-screen post effect smears every panel
+        // and its text. Suspend it whenever a screen is open; the effect resumes on close.
+        if(!ShengxianVisualConfig.screen() || mc.screen!=null
+                || VeilApertureTransitionRenderer.isRunning()) {
             VeilAscensionPostRenderer.clear();
             fallback=false;
         } else if(self!=null) {
