@@ -105,6 +105,8 @@ public final class BindBenMingCommand {
             } catch (IOException | IllegalArgumentException | IllegalStateException ex) {
                 source.sendFailure(Component.literal("本命蛊绑定失败：" + ex.getMessage()));
                 return 0;
+            } finally {
+                AscensionLifecycleService.sendSnapshot(player);
             }
         }));
     }

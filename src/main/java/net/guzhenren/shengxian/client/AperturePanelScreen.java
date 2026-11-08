@@ -19,8 +19,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * snapshot and asks the server to refresh, enter or leave.</p>
  */
 public final class AperturePanelScreen extends Screen {
-    private AscensionSnapshotPayload snapshot = AscensionClientState.latest();
-
     public AperturePanelScreen() { super(Component.literal("仙窍")); }
 
     @Override
@@ -39,7 +37,6 @@ public final class AperturePanelScreen extends Screen {
     }
 
     private void refresh() {
-        snapshot = AscensionClientState.latest();
         PacketDistributor.sendToServer(new AscensionSnapshotRequestPayload(true));
     }
 
@@ -49,6 +46,7 @@ public final class AperturePanelScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        AscensionSnapshotPayload snapshot = AscensionClientState.latest();
         renderBackground(graphics, mouseX, mouseY, partial);
         int left = this.width / 2 - 150;
         int y = 42;
@@ -56,6 +54,8 @@ public final class AperturePanelScreen extends Screen {
                 this.width / 2, 22, 0xFFE8D9A0);
         if (!snapshot.exists()) {
             graphics.drawString(this.font, "尚无升仙会话；先完成升仙", left, y, 0xFFC8C8C8, false);
+            line(graphics, left, y + 14, "本命蛊："
+                    + (snapshot.vitalGuBound() ? snapshot.vitalGuName() : "未绑定"), 0xFFD8D8D8);
             super.render(graphics, mouseX, mouseY, partial);
             return;
         }

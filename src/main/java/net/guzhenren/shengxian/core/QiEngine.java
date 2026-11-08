@@ -30,11 +30,14 @@ public final class QiEngine {
 
     /** Fraction of the human demand each channel may move per tick (PROJECT-006 game parameter). */
 /**
-     * Ticks one e-fold of channel growth takes. Growth is proportional, so wall time depends only on
-     * how many times the demand has to double — a typical fourfold reserve lands near a minute.
+     * Simulation steps one e-fold of channel growth takes. Growth is proportional, so wall time
+     * depends only on
+     * how many times the demand has to double. One step runs every qiTickInterval ticks (default 20),
+     * so 40 steps is about 40 seconds per e-fold and a fourfold reserve lands near a minute.
+     * Treating this as raw ticks made the real cost twenty times longer.
      */
-    private static final double FILL_TICKS = 800.0;
-    private static final double CHANNEL_PROPORTION_PER_TICK = 1.0 / FILL_TICKS;
+    private static final double FILL_STEPS = 40.0;
+    private static final double CHANNEL_PROPORTION_PER_TICK = 1.0 / FILL_STEPS;
     /** The ambient pool holds at least this many proportional draws, so throughput never starves. */
     private static final double AMBIENT_CAP_MULTIPLE = 4.0;
     public static Result step(AscensionProgress current, QiIntent intent, long serverTick, QiParameters p) {

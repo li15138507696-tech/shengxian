@@ -96,6 +96,14 @@ public final class AscensionLifecycleService {
                 if (found.isPresent()) {
                     var record = found.get();
                     snapshot = snapshotOf(record, readiness);
+                } else {
+                    var bindings = AscensionServer.benming();
+                    String vitalGuName = bindings == null ? "" : bindings.find(player.getUUID())
+                            .filter(binding -> BenMingGuCustody.holds(player, binding.fingerprint()))
+                            .map(net.guzhenren.shengxian.core.BenMingGuStore.Binding::displayName)
+                            .orElse("");
+                    snapshot = AscensionSnapshotPayload.beforePreparation(
+                            readiness.available(), readiness.message(), vitalGuName);
                 }
             } catch (IOException ignored) {
                 snapshot = AscensionSnapshotPayload.empty(readiness.message());

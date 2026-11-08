@@ -7,7 +7,7 @@ param(
     # Default follows the newest released artifact; bump this line on every release.
     # The old fixed default (0.3.18) made a forgotten -ModVersion collide with an existing jar.
     # 0.3.27 was itself stale until 0.3.92, which is the same footgun one release later.
-    [string]$ModVersion='0.3.110'
+    [string]$ModVersion='0.3.114'
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -137,10 +137,11 @@ function Test-PlayerProjection([string]$workRoot,[string]$compiled,[string]$clas
         (Join-Path $projectRoot 'tools/VerifyTribulationImpactReceipt.java'),
         (Join-Path $projectRoot 'tools/VerifyGuBacklashReceipt.java'),
         (Join-Path $projectRoot 'tools/VerifyShatterEssenceReceipt.java'),
-        (Join-Path $projectRoot 'tools/VerifyXianGuUseReceipt.java'))
+        (Join-Path $projectRoot 'tools/VerifyXianGuUseReceipt.java'),
+        (Join-Path $projectRoot 'tools/VerifyUnpreparedSnapshot.java'))
     $runtime=$compiled+';'+$classpath
     Invoke-Javac $sources $output $runtime
-    foreach($verifier in @('VerifyRankPersistence','VerifyFailureReceipt','VerifyTribulationImpactReceipt','VerifyGuBacklashReceipt','VerifyShatterEssenceReceipt','VerifyXianGuUseReceipt')){
+    foreach($verifier in @('VerifyRankPersistence','VerifyFailureReceipt','VerifyTribulationImpactReceipt','VerifyGuBacklashReceipt','VerifyShatterEssenceReceipt','VerifyXianGuUseReceipt','VerifyUnpreparedSnapshot')){
         & $java '-Dfile.encoding=UTF-8' ('-Djava.io.tmpdir='+(Join-Path $workRoot 'test-tmp')) '-cp' ($output+';'+$runtime) $verifier
         if($LASTEXITCODE -ne 0){throw "$verifier failed"}
     }
@@ -481,6 +482,13 @@ $sources=@(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src\main\java') -
 Invoke-Javac $sources $classes $classpath
 Test-GuActivationHooks $workRoot $classes $classpath
 Test-RepresentativeGu $workRoot $classes $classpath
+if([version]$ModVersion -ge [version]'0.3.114'){
+    $ritualOutput=Join-Path $workRoot 'ritual-rendering-checks'
+    $ritualClasspath=$classes+';'+$classpath
+    Invoke-Javac @((Join-Path $projectRoot 'tools/VerifyRitualRendering.java')) $ritualOutput $ritualClasspath
+    & $java '-Dfile.encoding=UTF-8' '-cp' ($ritualOutput+';'+$ritualClasspath) 'VerifyRitualRendering' $classes
+    if($LASTEXITCODE -ne 0){throw 'Ritual render dispatch verification failed'}
+}
 if($Action -in @('Build','SourceCheck','NbtCheck') -and [version]$ModVersion -ge [version]'0.3.11'){
     Test-PlayerProjection $workRoot $classes $classpath
 }

@@ -26,6 +26,9 @@ public final class ShengxianClientTick {
         while (ShengxianClientKeys.OPEN.consumeClick()) {
             minecraft.setScreen(new QiControlScreen());
         }
+        while (ShengxianClientKeys.PANEL.consumeClick()) {
+            minecraft.setScreen(new AperturePanelScreen());
+        }
         driveTribulationFx(minecraft);
         TribulationFxWorkshop.tick();
     }

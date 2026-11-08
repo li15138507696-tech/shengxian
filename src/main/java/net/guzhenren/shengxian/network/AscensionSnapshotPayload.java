@@ -77,9 +77,16 @@ public record AscensionSnapshotPayload(
     public static AscensionSnapshotPayload empty() { return empty("等待服务器状态"); }
 
     public static AscensionSnapshotPayload empty(String readinessMessage) {
-        return new AscensionSnapshotPayload(false, false, readinessMessage, -1, false,
+        return beforePreparation(false, readinessMessage, "");
+    }
+
+    /** A verified binding can exist before the player creates an ascension session. */
+    public static AscensionSnapshotPayload beforePreparation(boolean routeAvailable,
+                                                            String readinessMessage,
+                                                            String vitalGuName) {
+        return new AscensionSnapshotPayload(false, routeAvailable, readinessMessage, -1, false,
                 0, 0, 0, 0, 0, 0, 0, 0, 0, "",
-                0, 0, false, "", false, "", 0, 1, 0, 0, 0);
+                0, 0, !vitalGuName.isBlank(), vitalGuName, false, "", 0, 1, 0, 0, 0);
     }
 
     private void encode(RegistryFriendlyByteBuf buffer) {

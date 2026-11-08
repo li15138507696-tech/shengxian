@@ -83,8 +83,12 @@ public final class ClientAscensionEffects {
             };
             sources.add(new GrandSource(actor.getPosition(partial),stage*s.track().alpha(ticks+partial),
                     s.track().frame().calamityMask()!=0?2:0,s.track().frame().confirmedFormed(),
-                    s.track().age(ticks+partial),s.visionYaw()));
+                    s.track().age(ticks+partial),s.visionYaw()
+                            +(actor==mc.player && mc.options.getCameraType().isFirstPerson()?180:0)));
         }
+        var preview=RitualPreview.view(partial);
+        if(preview!=null) sources.add(new GrandSource(preview.position(),preview.alpha(),0,
+                preview.frame().confirmedFormed(),preview.age(),preview.yaw()));
         return sources;
     }
 
@@ -128,26 +132,29 @@ public final class ClientAscensionEffects {
                     || (mc.player!=null && entity.distanceToSqr(mc.player)>72*72);
         });
         IMPACTS.entrySet().removeIf(e -> !SOURCES.containsKey(e.getKey()) || ticks-e.getValue()>24);
-        if(SOURCES.isEmpty()) { VeilAscensionPostRenderer.clear(); if(!ShengxianVisualConfig.cinematic()) VeilAscensionCloudRenderer.clear(); }
+        if(SOURCES.isEmpty() && RitualPreview.view(0)==null) {
+            VeilAscensionPostRenderer.clear();
+            fallback=false;
+        }
     }
 
     public static void renderWorld(RenderLevelStageEvent event) {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc=Minecraft.getInstance();
-        if(mc.level==null || !ShengxianVisualConfig.enabled()) return;
-        if(ShengxianVisualConfig.cinematic()) { VeilAscensionPostRenderer.clear(); return; }
-        if(SOURCES.isEmpty()) { VeilAscensionPostRenderer.clear();VeilAscensionCloudRenderer.clear(); return; }
-        VeilAscensionCloudRenderer.beginFrame(event.getProjectionMatrix());
+        if(mc.level==null || !ShengxianVisualConfig.enabled()) {
+            VeilAscensionPostRenderer.clear();fallback=false;return;
+        }
         float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
         double time=ticks+partial;
         Vec3 camera=event.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();
         var type=VeilSanqiAuraRenderer.renderType();
-        net.minecraft.client.renderer.RenderType visionType=null;
-        boolean drewVision=false;
-        int maximum=ShengxianVisualConfig.lowPerformance()?2:MAX_RENDERED;
+        var preview=RitualPreview.view(partial);
+        boolean cinematic=ShengxianVisualConfig.cinematic();
+        int maximum=ShengxianVisualConfig.lowPerformance()||cinematic?2:MAX_RENDERED;
+        int realLimit=maximum-(preview!=null?1:0);
         double distanceLimit=ShengxianVisualConfig.lowPerformance()?32*32:48*48;
-        int rendered=0, cloudCount=0;
+        int rendered=0;
         // Nearby sources first, so the limit never hides the local ascender.
         var ordered=SOURCES.entrySet().stream().sorted(java.util.Comparator.<Map.Entry<UUID,Source>>comparingInt(e -> mc.player != null && e.getKey().equals(mc.player.getUUID()) ? 0 : 1).thenComparingDouble(e -> {
             var entity=mc.level.getEntity(e.getValue().entity());
@@ -156,10 +163,11 @@ public final class ClientAscensionEffects {
         for(var entry:ordered) {
             Source s=entry.getValue();
             if(!(mc.level.getEntity(s.entity()) instanceof Player player) || !player.getUUID().equals(entry.getKey())) continue;
-            if(player.distanceToSqr(camera)>distanceLimit || rendered++>=maximum) continue;
+            if(player.distanceToSqr(camera)>distanceLimit || rendered>=realLimit) continue;
             var track=s.track();
-            float fade=track.alpha(time);
+            float fade=track.alpha(time)*(cinematic?.62f:1f);
             if(fade<=0) continue;
+            rendered++;
             Vec3 position=player.getPosition(partial);
             var stack=event.getPoseStack();
             stack.pushPose();
@@ -173,38 +181,31 @@ public final class ClientAscensionEffects {
                         (x,y,z,u,v,r,g,b,a,nx,ny,nz)->buffers.getBuffer(type).addVertex(stack.last(),x,y,z)
                                 .setColor(r,g,b,a).setUv(u,v).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
                                 .setLight(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT).setNormal(stack.last(),nx,ny,nz));
-                float cloudStrength=AscensionVisuals.cloudStrength(track.frame(),track.age(time));
-                if(cloudStrength>0 && cloudCount<2 && ShengxianVisualConfig.cinematic()
-                        && !ShengxianVisualConfig.lowPerformance() && player.distanceToSqr(camera)<32*32) {
-                    // Flush the source-local volume before another actor changes its uniforms.
-                    buffers.endBatch(type);
-                    VeilAscensionCloudRenderer.render(buffers,stack.last(),cloudStrength*fade,
-                            track.frame().calamityMask()!=0?1:0,time,camera.subtract(position));
-                    cloudCount++;
-                }
-                if(track.frame().confirmedFormed() && ShengxianVisualConfig.cinematic() && !ShengxianVisualConfig.lowPerformance()
-                        && player.distanceToSqr(camera)<32*32) {
-                    if(visionType==null) visionType=VeilApertureVisionRenderer.renderType();
-                    if(visionType!=null) {
-                        VeilApertureVisionRenderer.render(buffers.getBuffer(visionType),stack.last(),Math.max(0,track.age(time)-24),
-                                fade,time,s.visionYaw()+(player==mc.player && mc.options.getCameraType().isFirstPerson()?180:0),camera.subtract(position));
-                        drewVision=true;
-                    }
-                }
             } finally { stack.popPose(); }
         }
+        if(preview!=null && preview.position().distanceToSqr(camera)<=distanceLimit) {
+            var stack=event.getPoseStack();stack.pushPose();
+            try {
+                Vec3 position=preview.position();
+                stack.translate(position.x-camera.x,position.y-camera.y,position.z-camera.z);
+                VeilSanqiAuraRenderer.render(buffers.getBuffer(type),stack.last(),preview.frame(),
+                        preview.alpha()*(cinematic?.62f:1f),preview.age(),0,time,camera.subtract(position));
+                rendered++;
+            } finally {stack.popPose();}
+        }
         if(rendered>0) buffers.endBatch(type);
-        if(drewVision && visionType!=null) buffers.endBatch(visionType);
-        VeilAscensionCloudRenderer.endFrame();
+        // GrandRitualRenderer alone owns scene depth, large clouds and the confirmed aperture vision.
         Source self=mc.player==null?null:SOURCES.get(mc.player.getUUID());
-        if(self==null || !ShengxianVisualConfig.screen() || VeilApertureTransitionRenderer.isRunning()) {
+        if(!ShengxianVisualConfig.screen() || VeilApertureTransitionRenderer.isRunning()) {
             VeilAscensionPostRenderer.clear();
             fallback=false;
-        } else {
+        } else if(self!=null) {
             var t=self.track();
             Long impact=IMPACTS.get(mc.player.getUUID());
             float shock=impact==null?0:net.guzhenren.shengxian.core.AscensionVisuals.unit(1-(time-impact)/24);
-            fallback=!VeilAscensionPostRenderer.update(t.frame(),t.alpha(time),t.age(time),time,shock);
+            fallback=!VeilAscensionPostRenderer.update(t.frame(),t.alpha(time)*(cinematic?.65f:1f),t.age(time),time,shock);
+        } else {
+            VeilAscensionPostRenderer.clear();fallback=false;
         }
     }
 
@@ -228,5 +229,6 @@ public final class ClientAscensionEffects {
     public static void clear() {
         SOURCES.clear(); IMPACTS.clear(); fallback=false;VeilAscensionCloudRenderer.clear();
         VeilAscensionPostRenderer.clear();
+        RitualPreview.clear();
     }
 }
