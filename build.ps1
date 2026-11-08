@@ -7,7 +7,7 @@ param(
     # Default follows the newest released artifact; bump this line on every release.
     # The old fixed default (0.3.18) made a forgotten -ModVersion collide with an existing jar.
     # 0.3.27 was itself stale until 0.3.92, which is the same footgun one release later.
-    [string]$ModVersion='0.3.114'
+    [string]$ModVersion='0.3.115'
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -482,7 +482,7 @@ $sources=@(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src\main\java') -
 Invoke-Javac $sources $classes $classpath
 Test-GuActivationHooks $workRoot $classes $classpath
 Test-RepresentativeGu $workRoot $classes $classpath
-if([version]$ModVersion -ge [version]'0.3.114'){
+if([version]$ModVersion -ge [version]'0.3.115'){
     $ritualOutput=Join-Path $workRoot 'ritual-rendering-checks'
     $ritualClasspath=$classes+';'+$classpath
     Invoke-Javac @((Join-Path $projectRoot 'tools/VerifyRitualRendering.java')) $ritualOutput $ritualClasspath

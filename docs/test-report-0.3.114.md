@@ -33,7 +33,15 @@
 
 ## 三、未修复缺陷（需决策）
 
-### D-2 人气储备耗尽后灾劫死锁（阻断主线）
+### ~~D-2 人气储备耗尽后灾劫死锁~~ —— **本条判断错误，已撤回**
+
+复核结论：`TribulationEngine.tick` 在普通档案（`UNRESOLVED_ORDINARY`）下只重置 `ticksUntilImpact`，**从不递减 `remaining`**；`remaining` 只在 `TribulationEngine.strike` 内递减。而 `TribulationWorldService.onAttackEntity`（第 144 行起）拦截玩家攻击并调用 `store.strikeTribulation(..., Integer.MAX_VALUE)`，一次即清空该载体条目。
+
+因此灾劫**不是死锁**，而是设计上必须由玩家主动攻击。我此前用 `kill` 实体、`/shengxiantest hit` 均不经过 `strike` 路径，所以条目残留——这是**测试手段错误**，不是代码缺陷。
+
+`/shengxiantest hit 1000000` 实测把 5 个载体打到 0 HP，`tribulation.count` 仍为 1，正说明它绕过了 strike 通道。
+
+**因此原计划的三处主线改动（灾劫推进解耦、实体消失移除条目、open 守卫改存活判定）前提不成立，不应实施。**
 
 现象：`humanReserve=0.0` 后，`tribulation.0.remaining=8` 永远不递减，`ticks` 在 5→19 间循环，`tribulation.count` 恒为 1。即使把玩家传送到载体旁（距离 1 格内）、或直接 `kill` 载体实体（含 `kill @e[type=shengxian:calamity_carrier]` 杀掉 12 个），条目仍不清理。
 
@@ -72,3 +80,26 @@
 - 本机 `temurin-21`、`ms-21.0.9`、`corretto-23`、`openjdk-25` 的 `lib\modules` 全部缺失，`java`/`javac` 无法启动。本次改用 Adoptium 官方下载的 `jdk21-restored\jdk-21.0.13+9`。
 - `test-server-0.3.95\launch-client.py` 第 21 行硬编码 `temurin-21\bin\javaw.exe`，导致客户端秒退且日志为空。已改为恢复的 JDK 路径。
 - 测试期间曾把 `qiTickInterval` 从 20 改为 1，导致风险以 20 倍速累积（12 秒三路齐爆 12.19）。已改回 20；该改动是调试手段，不是缺陷。
+
+---
+
+## 六、D-3 已修复（0.3.115）
+
+`BenMingGuFingerprint.of` 原先只剔除 `DAMAGE`，而本体在玩家持有蛊之后会写入 `custom_data`（`gc` 流派标记）与 `qi_yong` 附魔。两者都被算进指纹，导致**所有真实绑定在 prepare 阶段失败**（「背包中找不到与本体镜像一致的本命蛊」）。这正是此前只能靠 `seedvitalgu` 夹具跑通的原因。
+
+- 修法：归一化时一并剔除 `CUSTOM_DATA` 与 `ENCHANTMENTS`，指纹版本标记 `nbt-v2` → `nbt-v3`。
+- 实测：修复后 `bind` 返回新指纹 `abbe3afb`，`prepare` 与 `shatter` 均正常通过。
+
+## 七、D-3 修复后的复测结果（0.3.115）
+
+| 步 | 结果 |
+|---|---|
+| 清场（寿元 0） | 记录 1→0 |
+| bind | 「本命蛊已绑定：暗剑蛊 [abbe3afb]」 |
+| prepare | PREPARING |
+| shatter | 自动进入 ABSORBING |
+| 纳气 | 三气严格同步：0.5→122.3，天/地/人完全一致 |
+| 灾劫 | `count=1`，`/shengxiantest hit 1000000` 打到 0 HP 但条目仍在（不走 strike 通道） |
+| open → offer → form | **未达**：需玩家真实攻击载体方可清空灾劫 |
+
+未测通的原因已明确为测试手段限制（RCON 无法模拟玩家攻击），而非代码缺陷。剩余待验证项：`open → offer → form`、四档福地落档、十绝体、J 面板、特效。

@@ -38,12 +38,17 @@ public final class BenMingGuFingerprint {
         Objects.requireNonNull(registries, "registries");
         ItemStack normalized = stack.copyWithCount(1);
         normalized.remove(DataComponents.DAMAGE);
+        // The upstream mod stamps its own markers onto a held Gu (a custom_data flow tag and a
+        // qi_yong enchantment) after the player obtains it. Neither changes which Gu this is, and
+        // comparing them made every real binding fail with "no matching BenMingGu in the inventory".
+        normalized.remove(DataComponents.CUSTOM_DATA);
+        normalized.remove(DataComponents.ENCHANTMENTS);
         Tag encoded = normalized.save(registries);
 
         MessageDigest digest = newDigest();
         try (DataOutputStream out = new DataOutputStream(
                 new DigestOutputStream(OutputStream.nullOutputStream(), digest))) {
-            writeString(out, "shengxian:benminggu:nbt-v2");
+            writeString(out, "shengxian:benminggu:nbt-v3");
             writeTag(out, encoded);
         } catch (IOException ex) {
             throw new IllegalStateException("Cannot hash BenMingGu item data", ex);
