@@ -1,8 +1,14 @@
-# 蛊真人·升仙
+# 蛊真人 · 升仙框架
 
-独立 NeoForge 附属模组，ID shengxian，当前构建 0.3.113。目标环境为 Minecraft 1.21.1、Java 21 与蛊真人本体；不依赖“天意”。
+升仙框架把三气、碎窍、灾劫和仙窍纳入可追踪的升仙会话，保存本命蛊、仙窍空间与升仙结果。普通路线和十绝体路线拥有各自的流程规则。
 
-## 当前状态
+- **升仙与仙窍**覆盖路线判定、会话进度、仙窍空间及其账本。
+- **演出与诊断**包含三气演出、灾劫预览和用于排查状态的工具。
+- **依赖**为 Minecraft 1.21.1、NeoForge、Java 21 与蛊真人本体。客户端特效配置见 [模组清单](src/main/resources/META-INF/neoforge.mods.toml)。
+
+[框架设计](docs/framework-design.md) · [灾劫阶段](docs/calamity-stages.md) · [测试报告](docs/test-report-0.3.114.md) · [构建脚本](build.ps1)
+
+## 历史版本记录
 
 0.3.113 恢复电影模式下被跳过的阶段阵纹、碎窍裂光、三气旋流及本人水墨后期，保留现有大云与成仙山海异象的独立渲染。客户端 `/shengxianvfx absorb`、`/shengxianvfx success` 可在前方8格预览；`/shengxianvfx clear` 清除，不修改真实会话或存档。见 [0.3.113 验证记录](docs/verification-0.3.113.md)。
 
